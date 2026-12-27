@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
+use crate::cancel::Drive;
 use crate::noise::Sound;
 use crate::tap::Tap;
 use player::{Change, Player};
@@ -28,12 +29,15 @@ struct Shared {
     seconds_left: AtomicU32,
     is_silent: AtomicBool,
     is_open: AtomicBool,
+    times_opened: AtomicU32,
     problem: Mutex<Option<Problem>>,
 }
 
 enum Order {
     Play,
     Pause,
+    Hold,
+    Release,
     Lost(u64),
 }
 
@@ -51,6 +55,7 @@ impl Playback {
             seconds_left: AtomicU32::new(0),
             is_silent: AtomicBool::new(true),
             is_open: AtomicBool::new(false),
+            times_opened: AtomicU32::new(0),
             problem: Mutex::new(None),
         });
         let (changes, incoming) = mpsc::channel();
@@ -85,6 +90,11 @@ impl Playback {
         self.send(Change::Sound(sound), None);
     }
 
+    pub fn hold_open(&self) -> HeldOpen<'_> {
+        self.send(Change::Hush(true), Some(Order::Hold));
+        HeldOpen { playback: self }
+    }
+
     fn send(&self, change: Change, order: Option<Order>) {
         self.changes.send(change).expect("the keeper holds the player until this is dropped");
         if let Some(order) = order {
@@ -95,6 +105,11 @@ impl Playback {
     pub fn is_sounding(&self) -> bool {
         self.shared.is_open.load(Ordering::Relaxed)
             && !self.shared.is_silent.load(Ordering::Relaxed)
+    }
+
+    pub fn times_opened(&self) -> Option<u32> {
+        let is_open = self.shared.is_open.load(Ordering::Acquire);
+        is_open.then(|| self.shared.times_opened.load(Ordering::Relaxed))
     }
 
     pub fn seconds_left_rising(&self) -> f32 {
@@ -114,6 +129,26 @@ impl Playback {
     }
 }
 
+pub struct HeldOpen<'a> {
+    playback: &'a Playback,
+}
+
+impl HeldOpen<'_> {
+    pub fn play(&self, drive: Arc<Drive>) {
+        self.playback.send(Change::Drive(drive), None);
+    }
+
+    pub fn hush(&self, is_hushed: bool) {
+        self.playback.send(Change::Hush(is_hushed), None);
+    }
+}
+
+impl Drop for HeldOpen<'_> {
+    fn drop(&mut self) {
+        self.playback.send(Change::Hush(false), Some(Order::Release));
+    }
+}
+
 struct Keeper {
     player: Arc<Mutex<Player>>,
     shared: Arc<Shared>,
@@ -122,22 +157,27 @@ struct Keeper {
 
 impl Keeper {
     fn run(self, received: &mpsc::Receiver<Order>) {
-        let mut is_wanted = false;
+        let mut is_playing = false;
+        let mut holds = 0;
         let mut stream = None;
         let mut opened = 0;
         loop {
+            let is_wanted = is_playing || holds > 0;
             let order = match (is_wanted, &stream) {
                 (true, None) => received.recv_timeout(RETRY),
                 (false, Some(_)) => received.recv_timeout(UNTIL_FADED),
                 _ => received.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             match order {
-                Ok(Order::Play) => is_wanted = true,
-                Ok(Order::Pause) => is_wanted = false,
+                Ok(Order::Play) => is_playing = true,
+                Ok(Order::Pause) => is_playing = false,
+                Ok(Order::Hold) => holds += 1,
+                Ok(Order::Release) => holds -= 1,
                 Ok(Order::Lost(lost)) if lost == opened => stream = None,
                 Ok(Order::Lost(_)) | Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
+            let is_wanted = is_playing || holds > 0;
             if !is_wanted && self.shared.is_silent.load(Ordering::Relaxed) {
                 stream = None;
             }
@@ -151,8 +191,9 @@ impl Keeper {
                 let problem = result.as_ref().err().cloned();
                 *self.shared.problem.lock().unwrap_or_else(PoisonError::into_inner) = problem;
                 stream = result.ok();
+                self.shared.times_opened.fetch_add(1, Ordering::Relaxed);
             }
-            self.shared.is_open.store(stream.is_some(), Ordering::Relaxed);
+            self.shared.is_open.store(stream.is_some(), Ordering::Release);
         }
     }
 }

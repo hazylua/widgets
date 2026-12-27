@@ -1,15 +1,17 @@
-use eframe::egui::{Key, Modifiers, Response, Ui, UiBuilder, vec2};
-use self_egui::tokens;
+use eframe::egui::{Key, Modifiers, Response, Stroke, Ui, UiBuilder, vec2};
 use self_egui::widgets::NavItem;
+use self_egui::{theme, tokens};
 
 use super::controls;
 use crate::messages::message;
 use crate::noise::{Color, Sound};
 
 const SLIDE: f32 = 16.0;
+const DIVIDER_SPACE: f32 = 4.0;
 
 pub struct Sidebar {
     opened: Option<Color>,
+    shows_hum: bool,
     last_presets: [Sound; Color::ALL.len()],
     moves_focus: bool,
 }
@@ -18,9 +20,14 @@ impl Sidebar {
     pub fn new() -> Self {
         Self {
             opened: None,
+            shows_hum: false,
             last_presets: Color::ALL.map(|color| color.presets()[0]),
             moves_focus: false,
         }
+    }
+
+    pub fn shows_hum(&self) -> bool {
+        self.shows_hum
     }
 
     pub fn show(&mut self, ui: &mut Ui, playing: Sound) -> Option<Sound> {
@@ -45,14 +52,24 @@ impl Sidebar {
         let current = Color::of(playing);
         let mut picked = None;
         for color in Color::ALL {
-            let item = ui.add(NavItem::new(color_name(color)).selected(color == current));
+            let is_shown = color == current && !self.shows_hum;
+            let item = ui.add(NavItem::new(color_name(color)).selected(is_shown));
             if color == current && self.opened.is_none() {
                 self.take_focus(&item);
             }
             if item.clicked() {
+                self.shows_hum = false;
                 self.open(Some(color), &item);
                 picked = Some(self.last_presets[color as usize]);
             }
+        }
+        ui.add_space(DIVIDER_SPACE);
+        let line = Stroke::new(1.0, theme::colors(ui).border);
+        ui.painter().hline(ui.max_rect().x_range(), ui.cursor().top(), line);
+        ui.add_space(DIVIDER_SPACE);
+        let hum = NavItem::new(message!("hum.title")).selected(self.shows_hum);
+        if ui.add(hum).clicked() {
+            self.shows_hum = true;
         }
         picked.filter(|&sound| sound != playing)
     }
@@ -127,7 +144,7 @@ pub fn preset_name(sound: Sound) -> &'static str {
 #[cfg(test)]
 mod tests {
     use eframe::egui::{Context, Event, RawInput};
-    use self_egui::theme::{self, Labels};
+    use self_egui::theme::Labels;
 
     use super::*;
 
@@ -172,5 +189,26 @@ mod tests {
         press(&ctx, &mut sidebar, &mut playing, Key::ArrowUp);
         press(&ctx, &mut sidebar, &mut playing, Key::Enter);
         assert_eq!((sidebar.opened, playing), (Some(Color::White), Sound::SoftWhite));
+    }
+
+    #[test]
+    fn a_noise_that_already_plays_can_be_shown_again_after_the_hum() {
+        let ctx = Context::default();
+        theme::install(&ctx, Labels { close: "", menu: "" });
+        let (mut sidebar, mut playing) = (Sidebar::new(), Sound::White);
+
+        press(&ctx, &mut sidebar, &mut playing, Key::Tab);
+        for _ in Color::ALL {
+            press(&ctx, &mut sidebar, &mut playing, Key::ArrowDown);
+        }
+        press(&ctx, &mut sidebar, &mut playing, Key::Enter);
+        assert!(sidebar.shows_hum());
+
+        for _ in Color::ALL {
+            press(&ctx, &mut sidebar, &mut playing, Key::ArrowUp);
+        }
+        press(&ctx, &mut sidebar, &mut playing, Key::Enter);
+        assert!(!sidebar.shows_hum());
+        assert_eq!((sidebar.opened, playing), (Some(Color::White), Sound::White));
     }
 }

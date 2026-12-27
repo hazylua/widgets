@@ -1,9 +1,11 @@
 mod controls;
+mod hum;
 mod options;
 mod sidebar;
 mod spectrum_view;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,6 +19,7 @@ use self_egui::theme::{self, Labels};
 use self_egui::tokens;
 use self_egui::widgets::short_wordmark;
 
+use crate::cancel::Canceler;
 use crate::instance::{Call, Instance};
 use crate::messages::message;
 use crate::noise::Color;
@@ -34,7 +37,7 @@ pub const SHORT_FADE: f32 = 1.0;
 
 const PAUSE_FADE: f32 = 0.6;
 const WIDTH: f32 = 440.0;
-const HEIGHT: f32 = 292.0;
+const HEIGHT: f32 = 302.0;
 const OPTIONS_HEIGHT: f32 = 260.0;
 const FAILURE_HEIGHT: f32 = 36.0;
 const HEAD: f32 = 40.0;
@@ -42,7 +45,7 @@ const SIDEBAR_WIDTH: f32 = 124.0;
 const SIDEBAR_PADDING: f32 = 8.0;
 const PADDING: f32 = 12.0;
 const PLAYING_HEIGHT: f32 = 20.0;
-const SPECTRUM_HEIGHT: f32 = 160.0;
+const SPECTRUM_HEIGHT: f32 = 170.0;
 const VOLUME_PER_NOTCH: f32 = 0.05;
 const NOTCH: f32 = 50.0;
 const FRAME: Duration = Duration::from_millis(33);
@@ -121,7 +124,9 @@ struct Widget {
     folder: PathBuf,
     settings: Settings,
     before_reset: Option<Settings>,
-    playback: Playback,
+    playback: Arc<Playback>,
+    canceler: Canceler,
+    microphone_spectrum: Spectrum,
     sidebar: Sidebar,
     spectrum: Spectrum,
     samples: Vec<f32>,
@@ -153,11 +158,14 @@ impl Widget {
         let log = update::log(&start.folder);
         let failure =
             (is_newer == Some(false)).then(|| message!("update.failed", log = log.display()));
+        let playback = Arc::new(start.playback);
         Ok(Self {
             folder: start.folder,
             settings: start.settings,
             before_reset: None,
-            playback: start.playback,
+            canceler: Canceler::new(Arc::clone(&playback)),
+            playback,
+            microphone_spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
             sidebar: Sidebar::new(),
             spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
             samples: vec![0.0; TAPPED],
@@ -417,6 +425,7 @@ impl eframe::App for Widget {
         }
         self.fit(&ctx);
         self.follow_sound(&ctx);
+        self.follow_microphone(&ctx);
         self.scroll_volume(ui);
 
         let whole = ui.max_rect();
@@ -450,11 +459,15 @@ impl eframe::App for Widget {
         }
         ui.scope_builder(UiBuilder::new().max_rect(sheet.shrink(PADDING)), |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(8.0);
-            self.playing(ui);
-            let size = vec2(ui.available_width(), SPECTRUM_HEIGHT);
-            let (place, _) = ui.allocate_exact_size(size, Sense::hover());
-            spectrum_view::paint(ui, place, self.spectrum.bars());
-            self.player(ui);
+            if self.sidebar.shows_hum() {
+                self.hum(ui);
+            } else {
+                self.playing(ui);
+                let size = vec2(ui.available_width(), SPECTRUM_HEIGHT);
+                let (place, _) = ui.allocate_exact_size(size, Sense::hover());
+                spectrum_view::paint(ui, place, self.spectrum.bars());
+                self.player(ui);
+            }
             if self.has_options {
                 self.options(ui);
             }
