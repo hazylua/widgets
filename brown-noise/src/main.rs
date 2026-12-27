@@ -15,22 +15,28 @@ mod tap;
 mod tray;
 mod window;
 
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use std::{env, fs};
 
 use anyhow::Context as _;
 
-use instance::Instance;
+use instance::{Call, Instance};
 use playback::Playback;
 use settings::Settings;
 use window::Start;
+
+const QUIT: &str = "--quit";
+const QUIT_PATIENCE: Duration = Duration::from_secs(8);
 
 fn main() -> anyhow::Result<()> {
     let is_login = env::args().any(|argument| argument == autostart::AT_LOGIN);
     let folder = settings::folder().context("there's no folder for settings")?;
     fs::create_dir_all(&folder)?;
+    if env::args().any(|argument| argument == QUIT) {
+        return Ok(instance::quit_first(&folder, QUIT_PATIENCE)?);
+    }
     let Some(instance) = Instance::first(&folder)? else {
-        instance::call_first(&folder)?;
+        instance::call_first(&folder, Call::Show)?;
         return Ok(());
     };
     let mut settings = Settings::load(&folder);

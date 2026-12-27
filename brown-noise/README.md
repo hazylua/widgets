@@ -10,4 +10,4 @@ A small window that plays brown noise and shows its spectrum. The noise is made 
 
 On a Linux desktop without tray icons, such as GNOME without an extension, the X minimizes the window instead.
 
-Space plays and pauses. Settings are in `%APPDATA%\brown-noise-widget` on Windows and `~/.config/brown-noise-widget` on Linux.
+Space plays and pauses. Settings are in `%APPDATA%\brown-noise-widget` on Windows, in the `data` folder beside the portable version, and in `~/.config/brown-noise-widget` on Linux.

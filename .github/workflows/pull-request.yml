@@ -20,3 +20,4 @@ jobs:
         with:
           messages: |
             */locales/*.toml
+            tools/installer/locales/*.isl

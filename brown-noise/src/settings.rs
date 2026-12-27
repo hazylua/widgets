@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::noise::Sound;
 
+const PORTABLE_MARKER: &str = "portable.txt";
+
 pub const FADES: [u32; 7] = [0, 10, 30, 60, 300, 600, 1800];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,7 +59,15 @@ fn file(folder: &Path) -> PathBuf {
 }
 
 pub fn folder() -> Option<PathBuf> {
-    config_home().map(|home| home.join("brown-noise-widget"))
+    portable().or_else(|| config_home().map(|home| home.join("brown-noise-widget")))
+}
+
+fn portable() -> Option<PathBuf> {
+    portable_in(env::current_exe().ok()?.parent()?)
+}
+
+fn portable_in(program_folder: &Path) -> Option<PathBuf> {
+    program_folder.join(PORTABLE_MARKER).exists().then(|| program_folder.join("data"))
 }
 
 #[cfg(windows)]
@@ -111,6 +121,15 @@ mod tests {
         with_file("nan", "volume = nan", |folder| assert_eq!(Settings::load(folder).volume, 0.5));
         with_file("broken", "volume = [", |folder| {
             assert_eq!(Settings::load(folder), Settings::default());
+        });
+    }
+
+    #[test]
+    fn a_portable_copy_keeps_its_settings_beside_itself() {
+        with_file("portable", "", |folder| {
+            assert_eq!(portable_in(folder), None);
+            fs::write(folder.join(PORTABLE_MARKER), "").unwrap();
+            assert_eq!(portable_in(folder), Some(folder.join("data")));
         });
     }
 }

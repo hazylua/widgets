@@ -3,8 +3,7 @@ mod options;
 mod spectrum_view;
 
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
@@ -15,7 +14,7 @@ use eframe::egui::{
 use self_egui::theme::{self, Labels};
 use self_egui::tokens;
 
-use crate::instance::Instance;
+use crate::instance::{Call, Instance};
 use crate::messages::message;
 use crate::noise::Sound;
 use crate::playback::{Playback, Problem, TAPPED};
@@ -108,7 +107,7 @@ struct Widget {
     spectrum: Spectrum,
     samples: Vec<f32>,
     tray: Option<Tray>,
-    was_called: Arc<AtomicBool>,
+    calls: Receiver<Call>,
     is_playing: bool,
     is_hidden: bool,
     has_options: bool,
@@ -123,8 +122,7 @@ impl Widget {
         is_hidden: bool,
         ctx: &Context,
     ) -> std::io::Result<Self> {
-        let was_called = Arc::new(AtomicBool::new(false));
-        listen_for_calls(start.instance, Arc::clone(&was_called), ctx.clone())?;
+        let calls = listen_for_calls(start.instance, ctx.clone())?;
         Ok(Self {
             folder: start.folder,
             settings: start.settings,
@@ -133,7 +131,7 @@ impl Widget {
             spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
             samples: vec![0.0; TAPPED],
             tray,
-            was_called,
+            calls,
             is_playing: true,
             is_hidden,
             has_options: false,
@@ -326,8 +324,12 @@ impl eframe::App for Widget {
                 Request::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
             }
         }
-        if self.was_called.swap(false, Ordering::Relaxed) {
-            self.set_hidden(ctx, false);
+        let calls: Vec<Call> = self.calls.try_iter().collect();
+        for call in calls {
+            match call {
+                Call::Show => self.set_hidden(ctx, false),
+                Call::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
+            }
         }
     }
 
@@ -395,21 +397,19 @@ impl Widget {
     }
 }
 
-fn listen_for_calls(
-    instance: Instance,
-    was_called: Arc<AtomicBool>,
-    ctx: Context,
-) -> std::io::Result<()> {
+fn listen_for_calls(instance: Instance, ctx: Context) -> std::io::Result<Receiver<Call>> {
+    let (sender, calls) = mpsc::channel();
     let listen = move || {
         loop {
             thread::sleep(CALL_CHECK);
-            if instance.take_call() {
-                was_called.store(true, Ordering::Relaxed);
+            if let Some(call) = instance.take_call() {
+                let _window_closed = sender.send(call);
                 ctx.request_repaint();
             }
         }
     };
-    thread::Builder::new().name("calls".to_owned()).spawn(listen).map(drop)
+    thread::Builder::new().name("calls".to_owned()).spawn(listen)?;
+    Ok(calls)
 }
 
 fn sound_name(sound: Sound) -> &'static str {

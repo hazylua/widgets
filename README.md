@@ -6,6 +6,10 @@ Small desktop widgets for Windows and Linux. Each one is its own program.
 |---|---|
 | [brown-noise](brown-noise) | Plays brown noise from login, fading in slowly, with a spectrum display |
 
+## Download
+
+The [releases](https://github.com/hazylua/widgets/releases) have an installer and a portable version for Windows, and a build for Linux.
+
 ## Build
 
 Install [Rust](https://rustup.rs). On Linux, also install the ALSA headers (`libasound2-dev` on Debian and Ubuntu, `alsa-lib-devel` on Fedora).
@@ -21,6 +25,10 @@ The programs are in `target/release`.
 ```
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
+
+## Release
+
+A push to `main` publishes a release when the version in the widget's `Cargo.toml` has none yet.
 
 ## License
 
