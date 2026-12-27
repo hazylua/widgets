@@ -2764,7 +2764,7 @@ dependencies = [
 [[package]]
 name = "self-egui"
 version = "0.1.0"
-source = "git+https://github.com/hazylua/rewind?rev=f69c359b434e2b2368600e39c3f9e86f63c11da4#f69c359b434e2b2368600e39c3f9e86f63c11da4"
+source = "git+https://github.com/hazylua/rewind?rev=732e3bad35a05876c6a75540396e0e938d3f85ca#732e3bad35a05876c6a75540396e0e938d3f85ca"
 dependencies = [
  "egui",
 ]
@@ -3279,6 +3279,7 @@ dependencies = [
  "tray-icon",
  "ureq",
  "winit",
+ "winreg",
  "winresource",
  "zbus",
 ]

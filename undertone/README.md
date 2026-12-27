@@ -9,6 +9,7 @@ A small window that plays background noise and shows its spectrum. The noise is 
   - **White:** Rain has drops over a steady hiss, and Stream bubbles.
   - **Pink:** Wind comes in gusts, and Fan has a low tone under moving air.
   - **Brown:** Waves swells like the sea, Airplane has the hum of an aircraft cabin, and Train knocks over the rail joints.
+- **Volume:** the slider, or the scroll wheel anywhere in the window, 5% a notch.
 - **Fade at login:** none, or 10 seconds to 30 minutes. The round arrow plays the fade again from silence. Play and pause use a short fade.
 - **Spectrum:** 40 bars from 30 Hz to 16 kHz. It follows the fade but not the volume, so the bars stay readable when the volume is low.
 - **Start at login:** on from the first start. Turn it off in the settings. If you move the program, start it once from its new place.
