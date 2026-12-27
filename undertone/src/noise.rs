@@ -3,6 +3,7 @@ mod colors;
 mod machines;
 mod motion;
 mod nature;
+mod presets;
 
 use serde::{Deserialize, Serialize};
 
@@ -10,9 +11,10 @@ use brown::{Bright, Brown, Deep};
 use colors::{Blue, Flat, Green, Pink, Violet};
 use machines::{Cabin, Fan, Train};
 use nature::{Rain, Stream, Waves, Wind};
+use presets::{Soft, Source, Swell};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum Sound {
     #[default]
     Brown,
@@ -30,35 +32,49 @@ pub enum Sound {
     Cabin,
     Fan,
     Train,
+    SoftWhite,
+    SoftPink,
+    SoftGreen,
+    SwellGreen,
+    SoftBlue,
+    SwellBlue,
+    SoftViolet,
+    SwellViolet,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section {
+pub enum Color {
+    White,
+    Violet,
+    Blue,
+    Green,
+    Pink,
     Brown,
-    Colors,
-    Nature,
-    Machines,
 }
 
-impl Section {
-    pub const ALL: [Section; 4] =
-        [Section::Brown, Section::Colors, Section::Nature, Section::Machines];
+impl Color {
+    pub const ALL: [Color; 6] =
+        [Color::White, Color::Violet, Color::Blue, Color::Green, Color::Pink, Color::Brown];
 
     pub fn of(sound: Sound) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|section| section.sounds().contains(&sound))
-            .unwrap_or(Section::Brown)
+        Self::ALL.into_iter().find(|color| color.presets().contains(&sound)).unwrap_or(Color::Brown)
     }
 
-    pub fn sounds(self) -> &'static [Sound] {
+    pub fn presets(self) -> &'static [Sound] {
         match self {
-            Section::Brown => &[Sound::Brown, Sound::Deep, Sound::Bright],
-            Section::Colors => {
-                &[Sound::White, Sound::Pink, Sound::Green, Sound::Blue, Sound::Violet]
-            }
-            Section::Nature => &[Sound::Waves, Sound::Rain, Sound::Wind, Sound::Stream],
-            Section::Machines => &[Sound::Cabin, Sound::Fan, Sound::Train],
+            Color::White => &[Sound::White, Sound::SoftWhite, Sound::Rain, Sound::Stream],
+            Color::Violet => &[Sound::Violet, Sound::SoftViolet, Sound::SwellViolet],
+            Color::Blue => &[Sound::Blue, Sound::SoftBlue, Sound::SwellBlue],
+            Color::Green => &[Sound::Green, Sound::SoftGreen, Sound::SwellGreen],
+            Color::Pink => &[Sound::Pink, Sound::SoftPink, Sound::Wind, Sound::Fan],
+            Color::Brown => &[
+                Sound::Brown,
+                Sound::Deep,
+                Sound::Bright,
+                Sound::Waves,
+                Sound::Cabin,
+                Sound::Train,
+            ],
         }
     }
 }
@@ -81,6 +97,14 @@ impl Sound {
             Sound::Cabin => 0.18,
             Sound::Fan => 0.09,
             Sound::Train => 0.20,
+            Sound::SoftWhite => 0.145,
+            Sound::SoftPink => 0.109,
+            Sound::SoftGreen => 0.066,
+            Sound::SwellGreen => 0.074,
+            Sound::SoftBlue => 0.43,
+            Sound::SwellBlue => 0.107,
+            Sound::SoftViolet => 0.345,
+            Sound::SwellViolet => 0.069,
         }
     }
 }
@@ -120,7 +144,7 @@ struct Channel {
 }
 
 macro_rules! voices {
-    ($($name:ident($voice:ident)),+ $(,)?) => {
+    ($($name:ident($voice:ty)),+ $(,)?) => {
         enum Voice {
             $($name($voice)),+
         }
@@ -128,7 +152,7 @@ macro_rules! voices {
         impl Voice {
             fn new(sound: Sound, place: Place) -> Self {
                 match sound {
-                    $(Sound::$name => Voice::$name($voice::new(place))),+
+                    $(Sound::$name => Voice::$name(<$voice>::new(place))),+
                 }
             }
 
@@ -157,6 +181,14 @@ voices! {
     Cabin(Cabin),
     Fan(Fan),
     Train(Train),
+    SoftWhite(Soft<Flat>),
+    SoftPink(Soft<Pink>),
+    SoftGreen(Soft<Green>),
+    SwellGreen(Swell<Green>),
+    SoftBlue(Soft<Blue>),
+    SwellBlue(Swell<Blue>),
+    SoftViolet(Soft<Violet>),
+    SwellViolet(Swell<Violet>),
 }
 
 #[cfg(test)]

@@ -55,7 +55,7 @@ fn as_heard(spectrum: &[(f64, f64)]) -> f64 {
 }
 
 fn sounds() -> impl Iterator<Item = Sound> {
-    Section::ALL.into_iter().flat_map(|section| section.sounds()).copied()
+    Color::ALL.into_iter().flat_map(|color| color.presets()).copied()
 }
 
 #[test]
@@ -84,6 +84,23 @@ fn deep_has_less_treble_and_bright_has_more() {
 }
 
 #[test]
+fn soft_presets_have_less_treble() {
+    let treble = |sound| {
+        let spectrum = spectrum(&left(sound, RATE), RATE);
+        octave_above(&spectrum, 6400.0) - octave_above(&spectrum, 400.0)
+    };
+    for (plain, soft) in [
+        (Sound::White, Sound::SoftWhite),
+        (Sound::Pink, Sound::SoftPink),
+        (Sound::Green, Sound::SoftGreen),
+        (Sound::Blue, Sound::SoftBlue),
+        (Sound::Violet, Sound::SoftViolet),
+    ] {
+        assert!(treble(soft) < treble(plain) - 6.0, "{soft:?}");
+    }
+}
+
+#[test]
 fn no_sound_clips_or_is_much_louder_than_brown() {
     let brown = as_heard(&spectrum(&left(Sound::Brown, RATE), RATE));
     for sound in sounds() {
@@ -106,13 +123,13 @@ fn sounds_alike_at_every_sample_rate() {
 }
 
 #[test]
-fn every_sound_is_in_its_section() {
-    for section in Section::ALL {
-        for &sound in section.sounds() {
-            assert_eq!(Section::of(sound), section);
+fn every_sound_is_a_preset_of_one_color() {
+    for color in Color::ALL {
+        for &sound in color.presets() {
+            assert_eq!(Color::of(sound), color);
         }
     }
-    assert_eq!(sounds().count(), 15);
+    assert_eq!(sounds().count(), 23);
 }
 
 #[test]

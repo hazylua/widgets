@@ -1,9 +1,12 @@
 use std::f32::consts::TAU;
 
+use super::Place;
 use crate::filters::LowPass;
 use crate::random::White;
 
 const RETUNE_EVERY: u32 = 64;
+const SWELL_SECONDS: [f64; 2] = [11.0, 17.3];
+const RIGHT_LAGS: f64 = 0.06;
 const GUST_SECONDS: f32 = 2.5;
 const GUST_CUT: f32 = 0.25;
 const DROPS: usize = 12;
@@ -23,6 +26,27 @@ impl Clock {
         let now = self.sample;
         self.sample += 1;
         now.is_multiple_of(u64::from(RETUNE_EVERY)).then(|| now as f64 / f64::from(self.rate))
+    }
+}
+
+pub struct Swells {
+    clock: Clock,
+    lag: f64,
+    pub height: f32,
+}
+
+impl Swells {
+    pub fn new(place: Place) -> Self {
+        Self { clock: Clock::new(place.rate), lag: RIGHT_LAGS * place.side as f64, height: 0.0 }
+    }
+
+    pub fn tick(&mut self) -> bool {
+        let Some(seconds) = self.clock.tick() else { return false };
+        let [short, long] = SWELL_SECONDS.map(|period| {
+            0.5 - 0.5 * ((seconds / period - self.lag) * std::f64::consts::TAU).cos()
+        });
+        self.height = (0.65 * short + 0.35 * long) as f32;
+        true
     }
 }
 

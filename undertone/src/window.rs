@@ -1,5 +1,6 @@
 mod controls;
 mod options;
+mod sidebar;
 mod spectrum_view;
 
 use std::path::PathBuf;
@@ -8,34 +9,42 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
-    self, Align, Align2, Context, Frame, IconData, Id, Key, Layout, Margin, PointerButton, Rect,
-    Sense, Stroke, Ui, Vec2, ViewportBuilder, ViewportCommand, WindowLevel, vec2,
+    self, Align, Align2, Context, CornerRadius, Event, IconData, Id, Key, Layout, MouseWheelUnit,
+    PointerButton, Rect, Sense, Stroke, Ui, UiBuilder, Vec2, ViewportBuilder, ViewportCommand,
+    WindowLevel, pos2, vec2,
 };
 use self_egui::theme::{self, Labels};
 use self_egui::tokens;
-use self_egui::widgets::segmented;
+use self_egui::widgets::short_wordmark;
 
 use crate::instance::{Call, Instance};
 use crate::messages::message;
-use crate::noise::{Section, Sound};
+use crate::noise::Color;
 use crate::playback::{Playback, Problem, TAPPED};
 use crate::settings::Settings;
 use crate::spectrum::Spectrum;
 use crate::start::Options;
 use crate::tray::{Request, Tray};
 use crate::update::{self, State, Updates};
-use crate::{autostart, icon};
+use crate::{autostart, icon, tray};
 use controls::Glyph;
+use sidebar::Sidebar;
 
 pub const SHORT_FADE: f32 = 1.0;
 
 const PAUSE_FADE: f32 = 0.6;
-const WIDTH: f32 = 330.0;
-const HEIGHT: f32 = 276.0;
-const HEIGHT_WITH_OPTIONS: f32 = 536.0;
+const WIDTH: f32 = 440.0;
+const HEIGHT: f32 = 292.0;
+const OPTIONS_HEIGHT: f32 = 260.0;
 const FAILURE_HEIGHT: f32 = 36.0;
-const PADDING: i8 = 12;
-const SPECTRUM_HEIGHT: f32 = 96.0;
+const HEAD: f32 = 40.0;
+const SIDEBAR_WIDTH: f32 = 124.0;
+const SIDEBAR_PADDING: f32 = 8.0;
+const PADDING: f32 = 12.0;
+const PLAYING_HEIGHT: f32 = 20.0;
+const SPECTRUM_HEIGHT: f32 = 160.0;
+const VOLUME_PER_NOTCH: f32 = 0.05;
+const NOTCH: f32 = 50.0;
 const FRAME: Duration = Duration::from_millis(33);
 const LONGEST_STEP: f32 = 0.1;
 const CALL_CHECK: Duration = Duration::from_millis(500);
@@ -58,7 +67,11 @@ pub fn run(start: Start) -> anyhow::Result<()> {
     let mut viewport = ViewportBuilder::default()
         .with_app_id("undertone")
         .with_title(message!("window.title"))
-        .with_icon(IconData { rgba: icon::draw(ICON_SIZE), width: ICON_SIZE, height: ICON_SIZE })
+        .with_icon(IconData {
+            rgba: icon::draw(ICON_SIZE, icon::Look::Tile),
+            width: ICON_SIZE,
+            height: ICON_SIZE,
+        })
         .with_inner_size([WIDTH, HEIGHT])
         .with_decorations(false)
         .with_transparent(true)
@@ -109,9 +122,10 @@ struct Widget {
     settings: Settings,
     before_reset: Option<Settings>,
     playback: Playback,
-    last_sounds: [Sound; Section::ALL.len()],
+    sidebar: Sidebar,
     spectrum: Spectrum,
     samples: Vec<f32>,
+    scrolled: f32,
     tray: Option<Tray>,
     calls: Receiver<Call>,
     updates: Updates,
@@ -144,9 +158,10 @@ impl Widget {
             settings: start.settings,
             before_reset: None,
             playback: start.playback,
-            last_sounds: Section::ALL.map(|section| section.sounds()[0]),
+            sidebar: Sidebar::new(),
             spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
             samples: vec![0.0; TAPPED],
+            scrolled: 0.0,
             tray,
             calls,
             updates,
@@ -249,11 +264,29 @@ impl Widget {
         }
     }
 
+    fn scroll_volume(&mut self, ui: &Ui) {
+        let pointer = ui.input(|input| input.pointer.latest_pos());
+        if pointer.and_then(|at| ui.ctx().layer_id_at(at)) != Some(ui.layer_id()) {
+            self.scrolled = 0.0;
+            return;
+        }
+        self.scrolled += ui.input(|input| input.events.iter().map(notches).sum::<f32>());
+        let steps = self.scrolled.trunc();
+        if steps == 0.0 {
+            return;
+        }
+        self.scrolled -= steps;
+        let volume = stepped(self.settings.volume, steps);
+        if volume != self.settings.volume {
+            self.apply(ui.ctx(), Settings { volume, ..self.settings.clone() });
+        }
+    }
+
     fn fit(&mut self, ctx: &Context) {
         let height = match (self.has_options, self.failure_text()) {
             (false, _) => HEIGHT,
-            (true, None) => HEIGHT_WITH_OPTIONS,
-            (true, Some(_)) => HEIGHT_WITH_OPTIONS + FAILURE_HEIGHT,
+            (true, None) => HEIGHT + OPTIONS_HEIGHT,
+            (true, Some(_)) => HEIGHT + OPTIONS_HEIGHT + FAILURE_HEIGHT,
         };
         if self.shown_height != height {
             self.shown_height = height;
@@ -262,8 +295,7 @@ impl Widget {
     }
 
     fn head(&mut self, ui: &mut Ui) {
-        let size = vec2(ui.available_width(), tokens::SIZE_CONTROL_H_SM);
-        ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let close =
                 if self.tray.is_some() { message!("window.hide") } else { message!("window.quit") };
@@ -286,12 +318,22 @@ impl Widget {
                 }
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                let title = egui::RichText::new(message!("window.title"))
-                    .font(theme::semibold(tokens::SIZE_TYPE_SMALL));
-                ui.add(egui::Label::new(title).selectable(false));
-                self.status(ui);
+                short_wordmark(ui, "undertone");
             });
+        });
+    }
+
+    fn playing(&self, ui: &mut Ui) {
+        let size = vec2(ui.available_width(), PLAYING_HEIGHT);
+        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+            let sound = self.settings.sound;
+            let color = egui::RichText::new(sidebar::color_name(Color::of(sound)))
+                .font(theme::semibold(tokens::SIZE_TYPE_BODY));
+            ui.add(egui::Label::new(color).selectable(false));
+            let preset = egui::RichText::new(sidebar::preset_name(sound))
+                .color(theme::colors(ui).text_muted);
+            ui.add(egui::Label::new(preset).selectable(false));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| self.status(ui));
         });
     }
 
@@ -316,18 +358,6 @@ impl Widget {
 
     fn player(&mut self, ui: &mut Ui) {
         let mut wanted = self.settings.clone();
-        let mut section = Section::of(wanted.sound);
-        let names = Section::ALL.map(|section| (section, section_name(section)));
-        let is_moved = segmented(ui, &mut section, &names);
-        if is_moved {
-            self.last_sounds[Section::of(wanted.sound) as usize] = wanted.sound;
-            wanted.sound = self.last_sounds[section as usize];
-        }
-        let names: Vec<_> =
-            section.sounds().iter().map(|&sound| (sound, sound_name(sound))).collect();
-        if segmented(ui, &mut wanted.sound, &names) || is_moved {
-            self.apply(ui.ctx(), wanted.clone());
-        }
         ui.horizontal(|ui| {
             let (glyph, name) = if self.is_playing {
                 (Glyph::Pause, message!("controls.pause"))
@@ -367,6 +397,7 @@ impl eframe::App for Widget {
             }
         }
         if let Some(tray) = &mut self.tray {
+            tray.match_taskbar();
             tray.offer_update(self.updates.state().offered().map(|release| release.version));
         }
         let calls: Vec<Call> = self.calls.try_iter().collect();
@@ -386,6 +417,7 @@ impl eframe::App for Widget {
         }
         self.fit(&ctx);
         self.follow_sound(&ctx);
+        self.scroll_volume(ui);
 
         let whole = ui.max_rect();
         let ground = ui.interact(whole, Id::unique("ground"), Sense::click_and_drag());
@@ -394,16 +426,31 @@ impl eframe::App for Widget {
         }
         let colors = theme::colors(ui);
         let radius = tokens::ROOMY.size_radius_card;
-        ui.painter().rect(
-            whole,
-            radius,
-            colors.surface,
-            Stroke::new(1.0, colors.border),
-            egui::StrokeKind::Inside,
-        );
-        Frame::new().inner_margin(Margin::same(PADDING)).show(ui, |ui| {
+        let line = Stroke::new(1.0, colors.border);
+        let (left, top) = (whole.left() + SIDEBAR_WIDTH, whole.top() + HEAD);
+        ui.painter().rect_filled(whole, radius, colors.room);
+        let sheet = Rect::from_min_max(pos2(left, top), whole.max);
+        let corners = CornerRadius { se: radius as u8, ..CornerRadius::ZERO };
+        ui.painter().rect_filled(sheet, corners, colors.surface);
+        ui.painter().hline(whole.x_range(), top, line);
+        ui.painter().vline(left, sheet.y_range(), line);
+        ui.painter().rect_stroke(whole, radius, line, egui::StrokeKind::Inside);
+
+        let head = Rect::from_min_max(whole.min, pos2(whole.right(), top));
+        let head = head.shrink2(vec2(PADDING, 0.0));
+        ui.scope_builder(UiBuilder::new().max_rect(head), |ui| self.head(ui));
+        let side = Rect::from_min_max(pos2(whole.left(), top), pos2(left, whole.bottom()));
+        let picked = ui
+            .scope_builder(UiBuilder::new().max_rect(side.shrink(SIDEBAR_PADDING)), |ui| {
+                self.sidebar.show(ui, self.settings.sound)
+            })
+            .inner;
+        if let Some(sound) = picked {
+            self.apply(&ctx, Settings { sound, ..self.settings.clone() });
+        }
+        ui.scope_builder(UiBuilder::new().max_rect(sheet.shrink(PADDING)), |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(8.0);
-            self.head(ui);
+            self.playing(ui);
             let size = vec2(ui.available_width(), SPECTRUM_HEIGHT);
             let (place, _) = ui.allocate_exact_size(size, Sense::hover());
             spectrum_view::paint(ui, place, self.spectrum.bars());
@@ -444,20 +491,38 @@ impl Widget {
         let Some(failure) = self.failure_text() else { return };
         let colors = theme::colors(ui);
         let font = theme::sans(tokens::SIZE_TYPE_META);
-        let room = whole.width() - 2.0 * f32::from(PADDING);
+        let room = whole.width() - SIDEBAR_WIDTH - 2.0 * PADDING;
         let text = ui.painter().layout(failure, font, colors.danger, room);
         let place = Align2::LEFT_BOTTOM
-            .anchor_size(whole.left_bottom() + vec2(f32::from(PADDING), -4.0), text.size());
+            .anchor_size(whole.left_bottom() + vec2(SIDEBAR_WIDTH + PADDING, -4.0), text.size());
         ui.painter().rect_filled(place.expand(4.0), tokens::SIZE_RADIUS_CTL, colors.surface);
         ui.painter().galley(place.min, text, colors.danger);
     }
 }
 
+fn notches(event: &Event) -> f32 {
+    match event {
+        Event::MouseWheel { unit: MouseWheelUnit::Point, delta, .. } => delta.y / NOTCH,
+        Event::MouseWheel { delta, .. } => delta.y,
+        _ => 0.0,
+    }
+}
+
+fn stepped(volume: f32, steps: f32) -> f32 {
+    let volume = volume + steps * VOLUME_PER_NOTCH;
+    ((volume * 100.0).round() / 100.0).clamp(0.0, 1.0)
+}
+
 fn listen_for_calls(instance: Instance, ctx: Context) -> std::io::Result<Receiver<Call>> {
     let (sender, calls) = mpsc::channel();
     let listen = move || {
+        let mut look = tray::look_for_taskbar();
         loop {
             thread::sleep(CALL_CHECK);
+            let wanted = tray::look_for_taskbar();
+            if std::mem::replace(&mut look, wanted) != wanted {
+                ctx.request_repaint();
+            }
             if let Some(call) = instance.take_call() {
                 let _window_closed = sender.send(call);
                 ctx.request_repaint();
@@ -466,35 +531,6 @@ fn listen_for_calls(instance: Instance, ctx: Context) -> std::io::Result<Receive
     };
     thread::Builder::new().name("calls".to_owned()).spawn(listen)?;
     Ok(calls)
-}
-
-fn section_name(section: Section) -> &'static str {
-    match section {
-        Section::Brown => message!("sections.brown"),
-        Section::Colors => message!("sections.colors"),
-        Section::Nature => message!("sections.nature"),
-        Section::Machines => message!("sections.machines"),
-    }
-}
-
-fn sound_name(sound: Sound) -> &'static str {
-    match sound {
-        Sound::Brown => message!("sounds.brown"),
-        Sound::Deep => message!("sounds.deep"),
-        Sound::Bright => message!("sounds.bright"),
-        Sound::White => message!("sounds.white"),
-        Sound::Pink => message!("sounds.pink"),
-        Sound::Green => message!("sounds.green"),
-        Sound::Blue => message!("sounds.blue"),
-        Sound::Violet => message!("sounds.violet"),
-        Sound::Waves => message!("sounds.waves"),
-        Sound::Rain => message!("sounds.rain"),
-        Sound::Wind => message!("sounds.wind"),
-        Sound::Stream => message!("sounds.stream"),
-        Sound::Cabin => message!("sounds.cabin"),
-        Sound::Fan => message!("sounds.fan"),
-        Sound::Train => message!("sounds.train"),
-    }
 }
 
 fn update_progress(state: &State) -> Option<String> {
@@ -524,6 +560,13 @@ fn clock(seconds: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_notch_changes_the_volume_by_five_percent_within_its_limits() {
+        assert_eq!(stepped(0.5, 1.0), 0.55);
+        assert_eq!(stepped(0.03, -1.0), 0.0);
+        assert_eq!(stepped(0.9, 3.0), 1.0);
+    }
 
     #[test]
     fn counts_down_in_whole_seconds() {

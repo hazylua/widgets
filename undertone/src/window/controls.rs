@@ -12,6 +12,7 @@ const ARC_POINTS: u8 = 16;
 const TRACK: f32 = 8.0;
 const THUMB: f32 = 16.0;
 const VALUE_WIDTH: f32 = 36.0;
+const BACK_GAP: f32 = 4.0;
 const KEY_STEP: f32 = 0.05;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +24,7 @@ pub enum Glyph {
     Settings,
     Close,
     Update,
+    Back,
 }
 
 impl Glyph {
@@ -88,6 +90,7 @@ impl Glyph {
                 line(&[(7.0, 10.0), (12.0, 15.0), (17.0, 10.0)]);
                 line(&[(4.0, 20.0), (20.0, 20.0)]);
             }
+            Glyph::Back => line(&[(15.0, 6.0), (9.0, 12.0), (15.0, 18.0)]),
         }
     }
 }
@@ -141,6 +144,28 @@ fn glyph_button(ui: &mut Ui, glyph: Glyph, name: &str, side: f32, looks: [Look; 
     }
     glyph.paint(painter, Rect::from_center_size(rect.center(), Vec2::splat(GLYPH)), color);
     response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(name)
+}
+
+pub fn back_item(ui: &mut Ui, name: &str, action: &str) -> Response {
+    let size = vec2(ui.available_width(), tokens::SIZE_CONTROL_H);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), action));
+    let colors = theme::colors(ui);
+    let (fill, _) = quiet(ui)[usize::from(response.hovered())];
+    let painter = ui.painter();
+    painter.rect_filled(rect, tokens::SIZE_RADIUS_CTL, fill);
+    if response.has_focus() {
+        let ring = Stroke::new(2.0, colors.accent);
+        painter.rect_stroke(rect, tokens::SIZE_RADIUS_CTL, ring, StrokeKind::Inside);
+    }
+    let center = pos2(rect.left() + GLYPH / 2.0, rect.center().y);
+    let place = Rect::from_center_size(center, Vec2::splat(GLYPH));
+    Glyph::Back.paint(painter, place, colors.text_muted);
+    let font = theme::semibold(tokens::SIZE_TYPE_BODY);
+    let text = painter.layout_no_wrap(name.to_owned(), font, colors.text);
+    let corner = pos2(place.right() + BACK_GAP, rect.center().y - text.size().y / 2.0);
+    painter.galley(corner, text, colors.text);
+    response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(action)
 }
 
 pub fn slider(ui: &mut Ui, name: &str, value: &mut f32) -> Response {

@@ -5,7 +5,7 @@ use eframe::egui::Context;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-use crate::icon;
+use crate::icon::{self, Look};
 use crate::messages::message;
 use crate::update::Version;
 
@@ -25,7 +25,8 @@ pub enum Request {
 }
 
 pub struct Tray {
-    _icon: TrayIcon,
+    icon: TrayIcon,
+    look: Look,
     menu: Menu,
     play_or_pause: MenuItem,
     update: MenuItem,
@@ -43,16 +44,16 @@ impl Tray {
             &PredefinedMenuItem::separator(),
             &MenuItem::with_id(QUIT, message!("tray.quit"), true, None),
         ])?;
-        let pixels = Icon::from_rgba(icon::draw(ICON_SIZE), ICON_SIZE, ICON_SIZE)?;
+        let look = look_for_taskbar();
         let icon = TrayIconBuilder::new()
             .with_tooltip(message!("window.title"))
-            .with_icon(pixels)
+            .with_icon(moon(look)?)
             .with_menu(Box::new(menu.clone()))
             .with_menu_on_left_click(false)
             .build()?;
         let update = MenuItem::with_id(UPDATE, "", true, None);
         let (sender, requests) = mpsc::channel();
-        Ok(Self { _icon: icon, menu, play_or_pause, update, offered: None, requests, sender })
+        Ok(Self { icon, look, menu, play_or_pause, update, offered: None, requests, sender })
     }
 
     #[cfg(windows)]
@@ -63,6 +64,18 @@ impl Tray {
     #[cfg(target_os = "linux")]
     pub fn is_visible(&self) -> bool {
         has_tray_host().unwrap_or_default()
+    }
+
+    pub fn match_taskbar(&mut self) {
+        let look = look_for_taskbar();
+        if look == self.look {
+            return;
+        }
+        self.look = look;
+        let changed = moon(look).and_then(|moon| Ok(self.icon.set_icon(Some(moon))?));
+        if let Err(error) = changed {
+            eprintln!("can't change the tray icon: {error}");
+        }
     }
 
     pub fn wake(&self, ctx: &Context) {
@@ -121,6 +134,25 @@ impl Tray {
         let label = if is_playing { message!("tray.pause") } else { message!("tray.play") };
         self.play_or_pause.set_text(label);
     }
+}
+
+fn moon(look: Look) -> anyhow::Result<Icon> {
+    Ok(Icon::from_rgba(icon::draw(ICON_SIZE, look), ICON_SIZE, ICON_SIZE)?)
+}
+
+#[cfg(windows)]
+pub fn look_for_taskbar() -> Look {
+    const THEME: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    let is_light = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey(THEME)
+        .and_then(|theme| theme.get_value::<u32, _>("SystemUsesLightTheme"))
+        .is_ok_and(|value| value != 0);
+    if is_light { Look::Ink } else { Look::Cream }
+}
+
+#[cfg(target_os = "linux")]
+pub fn look_for_taskbar() -> Look {
+    Look::Tile
 }
 
 // https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierWatcher/

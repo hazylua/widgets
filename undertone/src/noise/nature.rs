@@ -1,14 +1,11 @@
-use std::f64::consts::TAU;
-
 use super::Place;
 use super::brown::Brown;
 use super::colors::Flat;
-use super::motion::{Clock, Drops, Gusts, Rainfall};
+use super::motion::{Clock, Drops, Gusts, Rainfall, Swells};
+use super::presets::Source;
 use crate::filters::{Hum, LowPass};
 
-const SWELL_SECONDS: [f64; 2] = [11.0, 17.3];
 const SWELL_CUTS: [f32; 2] = [180.0, 2200.0];
-const RIGHT_LAGS: f64 = 0.06;
 
 const RAIN_BAND: [f32; 2] = [900.0, 7000.0];
 const RAIN_DROPS: Rainfall =
@@ -24,10 +21,8 @@ const WIND_WIDTH: f32 = 0.7;
 pub struct Waves {
     brown: Brown,
     filter: LowPass,
-    clock: Clock,
+    swells: Swells,
     rate: f32,
-    lag: f64,
-    height: f32,
 }
 
 impl Waves {
@@ -35,21 +30,16 @@ impl Waves {
         Self {
             brown: Brown::new(place),
             filter: LowPass::new(SWELL_CUTS[0], place.rate),
-            clock: Clock::new(place.rate),
+            swells: Swells::new(place),
             rate: place.rate,
-            lag: RIGHT_LAGS * place.side as f64,
-            height: 0.0,
         }
     }
 
     pub fn next(&mut self) -> f32 {
-        if let Some(seconds) = self.clock.tick() {
-            let [short, long] =
-                SWELL_SECONDS.map(|period| 0.5 - 0.5 * ((seconds / period - self.lag) * TAU).cos());
-            self.height = (0.65 * short + 0.35 * long) as f32;
-            self.filter.retune(between(SWELL_CUTS, self.height), self.rate);
+        if self.swells.tick() {
+            self.filter.retune(between(SWELL_CUTS, self.swells.height), self.rate);
         }
-        self.filter.next(self.brown.next()) * (0.3 + 0.9 * self.height)
+        self.filter.next(self.brown.next()) * (0.3 + 0.9 * self.swells.height)
     }
 }
 

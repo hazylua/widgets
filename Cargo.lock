@@ -2764,7 +2764,7 @@ dependencies = [
 [[package]]
 name = "self-egui"
 version = "0.1.0"
-source = "git+https://github.com/hazylua/rewind?rev=ec5095d#ec5095df3e6ff263500e9455596b4baab369291c"
+source = "git+https://github.com/hazylua/rewind?rev=34ee4560f2662916dc594b9f14b21d44e5b8acb5#34ee4560f2662916dc594b9f14b21d44e5b8acb5"
 dependencies = [
  "egui",
 ]
@@ -3264,7 +3264,7 @@ dependencies = [
 
 [[package]]
 name = "undertone"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -3279,6 +3279,7 @@ dependencies = [
  "tray-icon",
  "ureq",
  "winit",
+ "winreg",
  "winresource",
  "zbus",
 ]

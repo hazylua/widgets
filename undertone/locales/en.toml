@@ -16,26 +16,28 @@ pause = "Pause"
 restart = "Fade in again"
 volume = "Volume"
 
-[sections]
-brown = "Brown"
-colors = "Colors"
-nature = "Nature"
-machines = "Machines"
+[sidebar]
+back = "All noises"
 
-[sounds]
+[colors]
+white = "White"
+violet = "Violet"
+blue = "Blue"
+green = "Green"
+pink = "Pink"
 brown = "Brown"
+
+[presets]
+plain = "Plain"
+soft = "Soft"
+swell = "Swell"
 deep = "Deep"
 bright = "Bright"
-white = "White"
-pink = "Pink"
-green = "Green"
-blue = "Blue"
-violet = "Violet"
 waves = "Waves"
 rain = "Rain"
 wind = "Wind"
 stream = "Stream"
-cabin = "Plane"
+airplane = "Airplane"
 fan = "Fan"
 train = "Train"
 
