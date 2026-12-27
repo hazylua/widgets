@@ -35,11 +35,12 @@ New-Item -ItemType Directory $formerSettings -Force | Out-Null
 Set-Content "$formerSettings\settings.toml" 'volume = 0.3'
 Set-ItemProperty $runKey 'brown-noise-widget' "`"$formerApp\brown-noise.exe`" --at-login"
 Assert-That 'updates it to undertone' ((Invoke-Silently $setup "`"/DIR=$formerApp`"", '"/START=--quit"') -eq 0)
-foreach ($try in 1..20) { if (Test-Path $formerSettings) { Start-Sleep -Milliseconds 500 } }
+function Get-FormerStartCommand { (Get-ItemProperty $runKey).'brown-noise-widget' }
+foreach ($try in 1..20) { if ((Test-Path $formerSettings) -or (Get-FormerStartCommand)) { Start-Sleep -Milliseconds 500 } }
 Assert-That 'keeps the settings' ((Get-Content "$settings\settings.toml") -eq 'volume = 0.3' -and -not (Test-Path $formerSettings))
 Assert-That 'replaces the program' ((Test-Path "$formerApp\undertone.exe") -and -not (Test-Path "$formerApp\brown-noise.exe"))
 Assert-That 'replaces the shortcuts' ((Test-Path $startMenu) -and (Test-Path $desktop) -and -not (Test-Path $formerStartMenu) -and -not (Test-Path $formerDesktop))
-Assert-That 'no longer starts Brown noise at login' (-not (Get-ItemProperty $runKey).'brown-noise-widget')
+Assert-That 'no longer starts Brown noise at login' (-not (Get-FormerStartCommand))
 Assert-That 'uninstalls after the update' ((Invoke-Silently "$formerApp\unins000.exe") -eq 0)
 foreach ($try in 1..20) { if (Test-Path $formerApp) { Start-Sleep -Milliseconds 500 } }
 
