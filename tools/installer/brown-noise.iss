@@ -20,6 +20,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\{#Program}
 UninstallDisplayName=Brown noise
+Uninstallable=not IsPortable
 WizardStyle=modern dynamic
 Compression=lzma2/max
 SolidCompression=yes
@@ -31,13 +32,13 @@ OutputBaseFilename=brown-noise-{#Version}-installer
 Name: "en"; MessagesFile: "compiler:Default.isl,locales\en.isl"
 
 [Tasks]
-Name: desktop; Description: "{cm:AddDesktopShortcut}"; Flags: unchecked
+Name: desktop; Description: "{cm:AddDesktopShortcut}"; Flags: unchecked; Check: not IsPortable
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\Brown noise"; Filename: "{app}\{#Program}"
+Name: "{autoprograms}\Brown noise"; Filename: "{app}\{#Program}"; Check: not IsPortable
 Name: "{autodesktop}\Brown noise"; Filename: "{app}\{#Program}"; Tasks: desktop
 
 [Run]
@@ -49,9 +50,27 @@ Type: files; Name: "{#Settings}\window.ron"
 Type: files; Name: "{#Settings}\running.lock"
 Type: files; Name: "{#Settings}\show-window"
 Type: files; Name: "{#Settings}\quit"
+Type: files; Name: "{#Settings}\update.log"
+Type: filesandordirs; Name: "{#Settings}\update"
 Type: dirifempty; Name: "{#Settings}"
 
 [Code]
+function IsPortable: Boolean;
+begin
+  Result := ExpandConstant('{param:PORTABLE|no}') = 'yes';
+end;
+
+procedure DeinitializeSetup;
+var
+  Folder, Options: String;
+  Code: Integer;
+begin
+  Folder := ExpandConstant('{param:DIR}');
+  Options := ExpandConstant('{param:START}');
+  if (Folder <> '') and (Options <> '') then
+    Exec(AddBackslash(Folder) + '{#Program}', Options, Folder, SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 function QuitBrownNoise: Boolean;
 var
   Path: String;

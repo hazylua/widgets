@@ -5,7 +5,7 @@ mod spectrum_view;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, Align, Align2, Context, Frame, IconData, Id, Key, Layout, Margin, PointerButton, Rect,
@@ -20,7 +20,9 @@ use crate::noise::Sound;
 use crate::playback::{Playback, Problem, TAPPED};
 use crate::settings::Settings;
 use crate::spectrum::Spectrum;
+use crate::start::Options;
 use crate::tray::{Request, Tray};
+use crate::update::{self, State, Updates};
 use crate::{autostart, icon};
 use controls::Glyph;
 
@@ -29,16 +31,17 @@ pub const SHORT_FADE: f32 = 1.0;
 const PAUSE_FADE: f32 = 0.6;
 const WIDTH: f32 = 330.0;
 const HEIGHT: f32 = 232.0;
-const HEIGHT_WITH_OPTIONS: f32 = 420.0;
+const HEIGHT_WITH_OPTIONS: f32 = 492.0;
 const PADDING: i8 = 12;
 const SPECTRUM_HEIGHT: f32 = 96.0;
 const FRAME: Duration = Duration::from_millis(33);
 const LONGEST_STEP: f32 = 0.1;
 const CALL_CHECK: Duration = Duration::from_millis(500);
+const UPDATED_SHOWN: Duration = Duration::from_secs(60);
 const ICON_SIZE: u32 = 64;
 
 pub struct Start {
-    pub is_login: bool,
+    pub options: Options,
     pub folder: PathBuf,
     pub instance: Instance,
     pub settings: Settings,
@@ -59,7 +62,7 @@ pub fn run(start: Start) -> anyhow::Result<()> {
         .with_transparent(true)
         .with_resizable(false)
         .with_window_level(level)
-        .with_active(!start.is_login)
+        .with_active(start.options.is_by_hand())
         .with_visible(!is_hidden);
     if cfg!(windows) && tray.is_some() {
         viewport = viewport.with_taskbar(false);
@@ -108,6 +111,8 @@ struct Widget {
     samples: Vec<f32>,
     tray: Option<Tray>,
     calls: Receiver<Call>,
+    updates: Updates,
+    updated: Option<Instant>,
     is_playing: bool,
     is_hidden: bool,
     has_options: bool,
@@ -121,8 +126,16 @@ impl Widget {
         tray: Option<Tray>,
         is_hidden: bool,
         ctx: &Context,
-    ) -> std::io::Result<Self> {
+    ) -> anyhow::Result<Self> {
         let calls = listen_for_calls(start.instance, ctx.clone())?;
+        let window = ctx.clone();
+        let is_automatic = start.settings.check_for_updates;
+        let updates =
+            Updates::start(&start.folder, is_automatic, move || window.request_repaint())?;
+        let is_newer = start.options.updated_from.as_deref().map(update::is_newer_than);
+        let log = update::log(&start.folder);
+        let failure =
+            (is_newer == Some(false)).then(|| message!("update.failed", log = log.display()));
         Ok(Self {
             folder: start.folder,
             settings: start.settings,
@@ -132,11 +145,13 @@ impl Widget {
             samples: vec![0.0; TAPPED],
             tray,
             calls,
-            is_playing: true,
+            updates,
+            updated: (is_newer == Some(true)).then(Instant::now),
+            is_playing: !start.options.is_paused,
             is_hidden,
             has_options: false,
             shown_height: 0.0,
-            failure: None,
+            failure,
         })
     }
 
@@ -209,6 +224,7 @@ impl Widget {
         if autostart.is_some() {
             self.settings.start_at_login = old.start_at_login;
         }
+        self.updates.set_automatic(self.settings.check_for_updates);
         self.save();
         if let Some(error) = autostart {
             self.failure = Some(message!("settings.startAtLoginFailed", cause = error));
@@ -255,6 +271,12 @@ impl Widget {
                 self.has_options = !self.has_options;
                 self.before_reset = None;
             }
+            if let Some(release) = self.updates.state().offered() {
+                let update = message!("update.to", version = release.version);
+                if controls::small_main_button(ui, Glyph::Update, &update).clicked() {
+                    self.updates.update(self.is_playing);
+                }
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 let title = egui::RichText::new(message!("window.title"))
@@ -267,15 +289,18 @@ impl Widget {
 
     fn status(&self, ui: &mut Ui) {
         let colors = theme::colors(ui);
-        let (text, color) = match self.playback.problem() {
-            Some(problem) if self.is_playing => (problem_text(&problem), colors.danger),
-            _ => {
-                let left = self.playback.seconds_left_rising();
-                if !self.is_playing || left <= SHORT_FADE {
-                    return;
-                }
-                (message!("status.fading", time = clock(left)), colors.text_muted)
-            }
+        let left = self.playback.seconds_left_rising();
+        let (text, color) = if let Some(progress) = update_progress(&self.updates.state()) {
+            (progress, colors.text_muted)
+        } else if let Some(problem) = self.playback.problem().filter(|_| self.is_playing) {
+            (problem_text(&problem), colors.danger)
+        } else if self.is_playing && left > SHORT_FADE {
+            (message!("status.fading", time = clock(left)), colors.text_muted)
+        } else if self.updated.is_some_and(|updated| updated.elapsed() < UPDATED_SHOWN) {
+            let version = update::current_version();
+            (message!("update.updated", version = version), colors.text_muted)
+        } else {
+            return;
         };
         let text = egui::RichText::new(text).size(tokens::SIZE_TYPE_META).color(color);
         ui.add(egui::Label::new(text).selectable(false).truncate());
@@ -321,8 +346,12 @@ impl eframe::App for Widget {
             match request {
                 Request::Show => self.set_hidden(ctx, false),
                 Request::PlayOrPause => self.play_or_pause(),
+                Request::Update => self.updates.update(self.is_playing),
                 Request::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
             }
+        }
+        if let Some(tray) = &mut self.tray {
+            tray.offer_update(self.updates.state().offered().map(|release| release.version));
         }
         let calls: Vec<Call> = self.calls.try_iter().collect();
         for call in calls {
@@ -336,6 +365,7 @@ impl eframe::App for Widget {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if self.is_hidden {
+            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
             return;
         }
         self.fit(&ctx);
@@ -385,11 +415,18 @@ impl eframe::App for Widget {
 
 impl Widget {
     fn failure(&mut self, ui: &mut Ui, whole: Rect) {
-        let Some(failure) = &self.failure else { return };
+        let failure = match self.updates.state() {
+            State::NotUpdated(_, cause) => Some(message!("update.notUpdated", cause = cause)),
+            State::NotChecked(cause) if self.has_options => {
+                Some(message!("update.notChecked", cause = cause))
+            }
+            _ => self.failure.clone(),
+        };
+        let Some(failure) = failure else { return };
         let colors = theme::colors(ui);
         let font = theme::sans(tokens::SIZE_TYPE_META);
         let room = whole.width() - 2.0 * f32::from(PADDING);
-        let text = ui.painter().layout(failure.clone(), font, colors.danger, room);
+        let text = ui.painter().layout(failure, font, colors.danger, room);
         let place = Align2::LEFT_BOTTOM
             .anchor_size(whole.left_bottom() + vec2(f32::from(PADDING), -4.0), text.size());
         ui.painter().rect_filled(place.expand(4.0), tokens::SIZE_RADIUS_CTL, colors.surface);
@@ -419,6 +456,18 @@ fn sound_name(sound: Sound) -> &'static str {
         Sound::Bright => message!("sounds.bright"),
         Sound::Cabin => message!("sounds.cabin"),
         Sound::Waves => message!("sounds.waves"),
+    }
+}
+
+fn update_progress(state: &State) -> Option<String> {
+    match state {
+        State::Downloading(_, done) => {
+            Some(message!("update.downloading", percent = (done * 100.0) as u32))
+        }
+        State::Installing(release) => {
+            Some(message!("update.installing", version = release.version))
+        }
+        _ => None,
     }
 }
 

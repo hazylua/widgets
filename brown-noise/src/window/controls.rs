@@ -22,6 +22,7 @@ pub enum Glyph {
     Volume,
     Settings,
     Close,
+    Update,
 }
 
 impl Glyph {
@@ -82,6 +83,11 @@ impl Glyph {
                 line(&[(18.0, 6.0), (6.0, 18.0)]);
                 line(&[(6.0, 6.0), (18.0, 18.0)]);
             }
+            Glyph::Update => {
+                line(&[(12.0, 3.0), (12.0, 15.0)]);
+                line(&[(7.0, 10.0), (12.0, 15.0), (17.0, 10.0)]);
+                line(&[(4.0, 20.0), (20.0, 20.0)]);
+            }
         }
     }
 }
@@ -93,12 +99,7 @@ pub fn glyph(ui: &mut Ui, glyph: Glyph) {
 }
 
 pub fn main_button(ui: &mut Ui, glyph: Glyph, name: &str) -> Response {
-    let colors = theme::colors(ui);
-    let looks = [
-        (colors.accent_fill, colors.accent_contrast),
-        (colors.accent_fill_hover, colors.accent_contrast),
-    ];
-    glyph_button(ui, glyph, name, tokens::SIZE_CONTROL_H, looks)
+    glyph_button(ui, glyph, name, tokens::SIZE_CONTROL_H, filled(ui))
 }
 
 pub fn button(ui: &mut Ui, glyph: Glyph, name: &str) -> Response {
@@ -109,7 +110,19 @@ pub fn small_button(ui: &mut Ui, glyph: Glyph, name: &str) -> Response {
     glyph_button(ui, glyph, name, tokens::SIZE_CONTROL_H_SM, quiet(ui))
 }
 
+pub fn small_main_button(ui: &mut Ui, glyph: Glyph, name: &str) -> Response {
+    glyph_button(ui, glyph, name, tokens::SIZE_CONTROL_H_SM, filled(ui))
+}
+
 type Look = (Color32, Color32);
+
+fn filled(ui: &Ui) -> [Look; 2] {
+    let colors = theme::colors(ui);
+    [
+        (colors.accent_fill, colors.accent_contrast),
+        (colors.accent_fill_hover, colors.accent_contrast),
+    ]
+}
 
 fn quiet(ui: &Ui) -> [Look; 2] {
     let colors = theme::colors(ui);

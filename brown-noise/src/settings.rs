@@ -17,6 +17,7 @@ pub struct Settings {
     pub login_fade_seconds: u32,
     pub start_at_login: bool,
     pub keep_on_top: bool,
+    pub check_for_updates: bool,
     pub is_hidden: bool,
 }
 
@@ -28,6 +29,7 @@ impl Default for Settings {
             login_fade_seconds: 60,
             start_at_login: true,
             keep_on_top: false,
+            check_for_updates: true,
             is_hidden: false,
         }
     }
@@ -105,6 +107,7 @@ mod tests {
                 login_fade_seconds: 600,
                 start_at_login: false,
                 keep_on_top: true,
+                check_for_updates: false,
                 is_hidden: true,
             };
             settings.save(folder).unwrap();

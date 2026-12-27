@@ -7,22 +7,29 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 use crate::icon;
 use crate::messages::message;
+use crate::update::Version;
 
 const SHOW: &str = "show";
 const PLAY_OR_PAUSE: &str = "play-or-pause";
+const UPDATE: &str = "update";
 const QUIT: &str = "quit";
+const UPDATE_PLACE: usize = 2;
 const ICON_SIZE: u32 = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
     Show,
     PlayOrPause,
+    Update,
     Quit,
 }
 
 pub struct Tray {
     _icon: TrayIcon,
+    menu: Menu,
     play_or_pause: MenuItem,
+    update: MenuItem,
+    offered: Option<Version>,
     requests: Receiver<Request>,
     sender: Sender<Request>,
 }
@@ -40,11 +47,12 @@ impl Tray {
         let icon = TrayIconBuilder::new()
             .with_tooltip(message!("window.title"))
             .with_icon(pixels)
-            .with_menu(Box::new(menu))
+            .with_menu(Box::new(menu.clone()))
             .with_menu_on_left_click(false)
             .build()?;
+        let update = MenuItem::with_id(UPDATE, "", true, None);
         let (sender, requests) = mpsc::channel();
-        Ok(Self { _icon: icon, play_or_pause, requests, sender })
+        Ok(Self { _icon: icon, menu, play_or_pause, update, offered: None, requests, sender })
     }
 
     #[cfg(windows)]
@@ -63,6 +71,7 @@ impl Tray {
             let request = match event.id().0.as_str() {
                 SHOW => Request::Show,
                 PLAY_OR_PAUSE => Request::PlayOrPause,
+                UPDATE => Request::Update,
                 QUIT => Request::Quit,
                 _ => return,
             };
@@ -88,6 +97,24 @@ impl Tray {
 
     pub fn requests(&self) -> impl Iterator<Item = Request> {
         self.requests.try_iter()
+    }
+
+    pub fn offer_update(&mut self, version: Option<Version>) {
+        if version == self.offered {
+            return;
+        }
+        let changed = match (self.offered, version) {
+            (Some(_), None) => self.menu.remove(&self.update),
+            (None, Some(_)) => self.menu.insert(&self.update, UPDATE_PLACE),
+            _ => Ok(()),
+        };
+        if let Err(error) = changed {
+            eprintln!("can't change the tray menu: {error}");
+        }
+        if let Some(version) = version {
+            self.update.set_text(message!("update.to", version = version));
+        }
+        self.offered = version;
     }
 
     pub fn set_playing(&self, is_playing: bool) {

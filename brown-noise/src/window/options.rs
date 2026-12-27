@@ -1,10 +1,11 @@
-use eframe::egui::{Stroke, Ui};
-use self_egui::theme;
+use eframe::egui::{Label, RichText, Stroke, Ui};
 use self_egui::widgets::{Button, Variant, checkbox, field, select};
+use self_egui::{theme, tokens};
 
 use super::Widget;
 use crate::messages::message;
 use crate::settings::{FADES, Settings};
+use crate::update::{self, State};
 
 impl Widget {
     pub fn options(&mut self, ui: &mut Ui) {
@@ -28,11 +29,14 @@ impl Widget {
         ui.spacing_mut().item_spacing.y = 0.0;
         checkbox(ui, &mut wanted.start_at_login, message!("settings.startAtLogin"));
         checkbox(ui, &mut wanted.keep_on_top, message!("settings.keepOnTop"));
+        checkbox(ui, &mut wanted.check_for_updates, message!("update.checkAutomatically"));
         if wanted != self.settings {
             self.before_reset = None;
             self.apply(ui.ctx(), wanted);
         }
 
+        ui.add_space(8.0);
+        self.version(ui);
         ui.add_space(8.0);
         match self.before_reset.take() {
             Some(before) => {
@@ -51,6 +55,39 @@ impl Widget {
                 }
             }
         }
+    }
+}
+
+impl Widget {
+    fn version(&self, ui: &mut Ui) {
+        let state = self.updates.state();
+        let version = update::current_version();
+        let text = match &state {
+            State::Checking => message!("update.checking").to_owned(),
+            State::Newest => message!("update.newest", version = version),
+            _ => message!("update.version", version = version),
+        };
+        ui.horizontal(|ui| {
+            if let Some(release) = state.offered() {
+                let label = message!("update.to", version = release.version);
+                if ui.add(Button::new(Variant::Primary, &label)).clicked() {
+                    self.updates.update(self.is_playing);
+                }
+            } else {
+                let is_busy = matches!(
+                    state,
+                    State::Checking | State::Downloading(..) | State::Installing(_)
+                );
+                let check = Button::new(Variant::Secondary, message!("update.check"));
+                if ui.add_enabled(!is_busy, check).clicked() {
+                    self.updates.check();
+                }
+            }
+            let text = RichText::new(text)
+                .size(tokens::SIZE_TYPE_META)
+                .color(theme::colors(ui).text_muted);
+            ui.add(Label::new(text).selectable(false).truncate());
+        });
     }
 }
 
