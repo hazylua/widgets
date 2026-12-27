@@ -16,12 +16,12 @@ fn main() -> io::Result<()> {
         return Ok(());
     }
     let folder = env::var_os("OUT_DIR").ok_or(io::ErrorKind::NotFound)?;
-    let path = PathBuf::from(folder).join("brown-noise.ico");
+    let path = PathBuf::from(folder).join("undertone.ico");
     fs::write(&path, ico())?;
     let mut resource = winresource::WindowsResource::new();
     resource.set_icon(&path.to_string_lossy());
-    resource.set("FileDescription", "Brown noise");
-    resource.set("ProductName", "Brown noise");
+    resource.set("FileDescription", "undertone");
+    resource.set("ProductName", "undertone");
     resource.compile()
 }
 

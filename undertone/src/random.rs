@@ -7,11 +7,14 @@ impl White {
     }
 
     pub fn next(&mut self) -> f32 {
+        (self.share() * 2.0 - 1.0) * 3_f32.sqrt()
+    }
+
+    pub fn share(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
-        let unit = (self.0 >> 40) as f32 / (1_u32 << 24) as f32;
-        (unit * 2.0 - 1.0) * 3_f32.sqrt()
+        (self.0 >> 40) as f32 / (1_u32 << 24) as f32
     }
 }
 

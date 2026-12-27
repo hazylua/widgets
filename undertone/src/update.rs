@@ -232,7 +232,7 @@ fn agent() -> Agent {
         .build();
     Agent::config_builder()
         .tls_config(tls)
-        .user_agent(concat!("brown-noise-widget/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("undertone/", env!("CARGO_PKG_VERSION")))
         .timeout_resolve(Some(ANSWER_PATIENCE))
         .timeout_connect(Some(ANSWER_PATIENCE))
         .timeout_recv_response(Some(ANSWER_PATIENCE))

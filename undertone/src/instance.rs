@@ -63,8 +63,7 @@ mod tests {
     use super::*;
 
     fn in_folder(name: &str, check: impl FnOnce(&Path)) {
-        let folder =
-            std::env::temp_dir().join(format!("brown-noise-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("undertone-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         check(&folder);
         fs::remove_dir_all(&folder).unwrap();

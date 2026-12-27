@@ -26,9 +26,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' brown-noise/Cargo.toml)
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' undertone/Cargo.toml)
           tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')
-          if grep -qxF "brown-noise-v$version" <<< "$tags"; then is_new=false; else is_new=true; fi
+          if grep -qxF "undertone-v$version" <<< "$tags"; then is_new=false; else is_new=true; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "is-new=$is_new" >> "$GITHUB_OUTPUT"
 
@@ -46,19 +46,46 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Create the release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'package-*' --dir packages
+          mkdir release
+          mv packages/*/* release
+
+      - name: Create the release that Brown noise 0.1.1 updates to
+        if: needs.version.outputs.version == '0.2.0'
+        working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --pattern 'package-*' --dir packages
-          mv packages/*/* .
-          cat > notes.md <<NOTES
-          - **Installer (Windows):** \`brown-noise-$VERSION-installer.exe\` installs it for your Windows account only and adds it to the Start menu.
-          - **Portable (Windows):** unpack \`brown-noise-$VERSION-portable.zip\` and start \`brown-noise.exe\`. Its settings stay in its own folder.
-          - **Linux:** unpack \`brown-noise-$VERSION-linux.tar.gz\` and start \`brown-noise\`.
+          ../tools/former-release.sh "$VERSION"
+          cat > former/notes.md <<NOTES
+          Brown noise is now called undertone. Copies of Brown noise 0.1.1 use this release to update themselves.
 
-          Brown noise isn't signed, so Windows may warn you when you start it. Choose **More info**, then **Run anyway**.
+          To install undertone, use [its own release](https://github.com/$GITHUB_REPOSITORY/releases/tag/undertone-v$VERSION).
           NOTES
-          gh release create "brown-noise-v$VERSION" --target "$GITHUB_SHA" --title "Brown noise $VERSION" --notes-file notes.md ./*.exe ./*.zip ./*.tar.gz
+          gh release create "brown-noise-v$VERSION" --latest=false --target "$GITHUB_SHA" --title "Brown noise $VERSION, now undertone" --notes-file former/notes.md former/*.exe former/*.tar.gz
+
+      - name: Create the release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cat > notes.md <<NOTES
+          - **Installer (Windows):** \`undertone-$VERSION-installer.exe\` installs it for your Windows account only and adds it to the Start menu.
+          - **Portable (Windows):** unpack \`undertone-$VERSION-portable.zip\` and start \`undertone.exe\`. Its settings stay in its own folder.
+          - **Linux:** unpack \`undertone-$VERSION-linux.tar.gz\` and start \`undertone\`.
+
+          undertone isn't signed, so Windows may warn you when you start it. Choose **More info**, then **Run anyway**.
+          NOTES
+          gh release create "undertone-v$VERSION" --target "$GITHUB_SHA" --title "undertone $VERSION" --notes-file notes.md ./*.exe ./*.zip ./*.tar.gz

@@ -4,7 +4,7 @@ Small desktop widgets for Windows and Linux. Each one is its own program.
 
 | Widget | What it does |
 |---|---|
-| [brown-noise](brown-noise) | Plays brown noise from login, fading in slowly, with a spectrum display |
+| [undertone](undertone) | Plays background noise from login, fading in slowly, with a spectrum display |
 
 ## Download
 

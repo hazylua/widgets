@@ -32,7 +32,7 @@ fn release(address: &str, version: &str) -> Vec<u8> {
     }
     let name = release::package_name(Version::parse(version).unwrap());
     format!(
-        r#"[{{"tag_name": "brown-noise-v{version}", "draft": false, "prerelease": false,
+        r#"[{{"tag_name": "undertone-v{version}", "draft": false, "prerelease": false,
         "assets": [{{"name": "{name}", "digest": "sha256:{digest}",
         "browser_download_url": "{address}/{name}"}}]}}]"#
     )
@@ -40,7 +40,7 @@ fn release(address: &str, version: &str) -> Vec<u8> {
 }
 
 fn updater(name: &str, answers: impl FnOnce(&str) -> Vec<(u16, Vec<u8>)>) -> (Updater, PathBuf) {
-    let folder = env::temp_dir().join(format!("brown-noise-{name}-{}", std::process::id()));
+    let folder = env::temp_dir().join(format!("undertone-{name}-{}", std::process::id()));
     let updater = Updater {
         shared: Arc::new(Shared::new(true, || {})),
         agent: agent(),

@@ -1,5 +1,7 @@
 use std::f32::consts::TAU;
 
+use crate::random::White;
+
 pub struct LowPass {
     share: f32,
     held: f32,
@@ -19,7 +21,11 @@ impl LowPass {
         self.held
     }
 
-    pub fn gain_for_white(&self) -> f32 {
+    pub fn next_of_white(&mut self, white: &mut White) -> f32 {
+        self.next(white.next()) * self.gain_for_white()
+    }
+
+    fn gain_for_white(&self) -> f32 {
         ((2.0 - self.share) / self.share).sqrt()
     }
 }
@@ -37,11 +43,19 @@ pub struct Hum {
 
 impl Hum {
     pub fn new(center: f32, width: f32, rate: f32) -> Self {
+        let mut hum = Self { turn: 0.0, keep: 0.0, held: [0.0; 2], gain: 0.0 };
+        hum.retune(center, width, rate);
+        hum
+    }
+
+    pub fn retune(&mut self, center: f32, width: f32, rate: f32) {
         let keep = (-TAU * width / 2.0 / rate).exp();
         let turn = 2.0 * keep * (TAU * center / rate).cos();
         let square = keep * keep;
         let power = (1.0 + square) / ((1.0 - square) * ((1.0 + square).powi(2) - turn * turn));
-        Self { turn, keep: square, held: [0.0; 2], gain: 1.0 / power.sqrt() }
+        self.turn = turn;
+        self.keep = square;
+        self.gain = 1.0 / power.sqrt();
     }
 
     pub fn next(&mut self, input: f32) -> f32 {

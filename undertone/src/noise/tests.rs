@@ -1,0 +1,128 @@
+use super::*;
+
+const RATE: f32 = 48_000.0;
+const SECONDS: usize = 40;
+
+fn left(sound: Sound, rate: f32) -> Vec<f32> {
+    let mut noise = Noise::new(sound, 7, rate);
+    (0..SECONDS * rate as usize).map(|_| noise.next()[0]).collect()
+}
+
+fn decibels(samples: &[f32]) -> f64 {
+    let power: f64 = samples.iter().map(|&sample| f64::from(sample).powi(2)).sum();
+    10.0 * (power / samples.len() as f64).log10()
+}
+
+fn spectrum(samples: &[f32], rate: f32) -> Vec<(f64, f64)> {
+    let size = 1 << 15;
+    let transform = realfft::RealFftPlanner::<f32>::new().plan_fft_forward(size);
+    let mut power = vec![0.0; size / 2 + 1];
+    for part in samples.chunks_exact(size) {
+        let mut input: Vec<f32> = part
+            .iter()
+            .enumerate()
+            .map(|(index, sample)| {
+                let turn = std::f32::consts::TAU * index as f32 / size as f32;
+                sample * (0.5 - 0.5 * turn.cos())
+            })
+            .collect();
+        let mut bins = transform.make_output_vec();
+        transform.process(&mut input, &mut bins).unwrap();
+        for (sum, bin) in power.iter_mut().zip(bins) {
+            *sum += f64::from(bin.norm_sqr());
+        }
+    }
+    let scale = 8.0 / 3.0 / (size as f64).powi(2) / (samples.len() / size) as f64 * 2.0;
+    let hertz = |bin: usize| bin as f64 * f64::from(rate) / size as f64;
+    power.into_iter().enumerate().map(|(bin, power)| (hertz(bin), power * scale)).collect()
+}
+
+fn octave_above(spectrum: &[(f64, f64)], low: f64) -> f64 {
+    let band = spectrum.iter().filter(|(hertz, _)| (low..low * 2.0).contains(hertz));
+    10.0 * band.map(|(_, power)| power).sum::<f64>().log10()
+}
+
+// https://en.wikipedia.org/wiki/A-weighting#A
+fn as_heard(spectrum: &[(f64, f64)]) -> f64 {
+    let weight = |hertz: f64| {
+        let square = hertz * hertz;
+        let [first, second, third, fourth] =
+            [20.6_f64, 107.7, 737.9, 12_194.0].map(|corner| square + corner * corner);
+        1.2589 * 12_194_f64.powi(2) * square * square / (first * (second * third).sqrt() * fourth)
+    };
+    let heard = spectrum.iter().filter(|(hertz, _)| *hertz < 20_000.0);
+    10.0 * heard.map(|&(hertz, power)| power * weight(hertz).powi(2)).sum::<f64>().log10()
+}
+
+fn sounds() -> impl Iterator<Item = Sound> {
+    Section::ALL.into_iter().flat_map(|section| section.sounds()).copied()
+}
+
+#[test]
+fn each_color_has_its_slope() {
+    for (sound, slope) in [
+        (Sound::Brown, -3.0),
+        (Sound::Pink, 0.0),
+        (Sound::White, 3.0),
+        (Sound::Blue, 6.0),
+        (Sound::Violet, 9.0),
+    ] {
+        let spectrum = spectrum(&left(sound, RATE), RATE);
+        for low in [100.0, 400.0, 1600.0] {
+            let rise = octave_above(&spectrum, low * 2.0) - octave_above(&spectrum, low);
+            assert!((rise - slope).abs() < 0.8, "{sound:?} rises {rise} at {low}");
+        }
+    }
+}
+
+#[test]
+fn deep_has_less_treble_and_bright_has_more() {
+    let treble = |sound| octave_above(&spectrum(&left(sound, RATE), RATE), 3200.0);
+    let brown = treble(Sound::Brown);
+    assert!(treble(Sound::Deep) < brown - 6.0);
+    assert!(treble(Sound::Bright) > brown + 6.0);
+}
+
+#[test]
+fn no_sound_clips_or_is_much_louder_than_brown() {
+    let brown = as_heard(&spectrum(&left(Sound::Brown, RATE), RATE));
+    for sound in sounds() {
+        let samples = left(sound, RATE);
+        let peak = samples.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        let heard = as_heard(&spectrum(&samples, RATE)) - brown;
+        println!("{sound:?}: peak {peak:.2}, level {:.1}, heard {heard:+.1}", decibels(&samples));
+        assert!(peak < 1.0, "{sound:?} peaks at {peak}");
+        assert!(heard < 3.0, "{sound:?} is {heard} dB louder");
+    }
+}
+
+#[test]
+fn sounds_alike_at_every_sample_rate() {
+    for sound in sounds() {
+        let at = |rate| as_heard(&spectrum(&left(sound, rate), rate));
+        let apart = at(44_100.0) - at(96_000.0);
+        assert!(apart.abs() < 1.0, "{sound:?} is {apart} dB apart");
+    }
+}
+
+#[test]
+fn every_sound_is_in_its_section() {
+    for section in Section::ALL {
+        for &sound in section.sounds() {
+            assert_eq!(Section::of(sound), section);
+        }
+    }
+    assert_eq!(sounds().count(), 15);
+}
+
+#[test]
+fn left_and_right_differ() {
+    let mut noise = Noise::new(Sound::Brown, 7, RATE);
+    let (mut together, mut power) = (0.0, 0.0);
+    for _ in 0..SECONDS * RATE as usize {
+        let [left, right] = noise.next().map(f64::from);
+        together += left * right;
+        power += left * left;
+    }
+    assert!((together / power).abs() < 0.2);
+}
