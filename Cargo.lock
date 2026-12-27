@@ -2764,7 +2764,7 @@ dependencies = [
 [[package]]
 name = "self-egui"
 version = "0.1.0"
-source = "git+https://github.com/hazylua/rewind?rev=ec5095d#ec5095df3e6ff263500e9455596b4baab369291c"
+source = "git+https://github.com/hazylua/rewind?rev=f69c359b434e2b2368600e39c3f9e86f63c11da4#f69c359b434e2b2368600e39c3f9e86f63c11da4"
 dependencies = [
  "egui",
 ]
@@ -3264,7 +3264,7 @@ dependencies = [
 
 [[package]]
 name = "undertone"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cpal",

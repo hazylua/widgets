@@ -1,4 +1,5 @@
 use super::Place;
+use super::presets::Source;
 use crate::filters::{Hum, LowPass};
 use crate::random::White;
 
@@ -14,12 +15,12 @@ pub struct Flat {
     gain: f32,
 }
 
-impl Flat {
-    pub fn new(place: Place) -> Self {
+impl Source for Flat {
+    fn new(place: Place) -> Self {
         Self { white: White::new(place.seed), gain: (place.rate / REFERENCE_RATE).sqrt() }
     }
 
-    pub fn next(&mut self) -> f32 {
+    fn next(&mut self) -> f32 {
         self.white.next() * self.gain
     }
 }
@@ -29,13 +30,13 @@ pub struct Pink {
     steps: [LowPass; PINK_STEPS.len()],
 }
 
-impl Pink {
-    pub fn new(place: Place) -> Self {
+impl Source for Pink {
+    fn new(place: Place) -> Self {
         let steps = PINK_STEPS.map(|cutoff| LowPass::new(cutoff, place.rate));
         Self { flat: Flat::new(place), steps }
     }
 
-    pub fn next(&mut self) -> f32 {
+    fn next(&mut self) -> f32 {
         self.steps.iter_mut().fold(self.flat.next() * PINK_GAIN, |input, step| {
             let low = step.next(input);
             low + (input - low) / 2.0
@@ -48,13 +49,13 @@ pub struct Green {
     middle: Hum,
 }
 
-impl Green {
-    pub fn new(place: Place) -> Self {
+impl Source for Green {
+    fn new(place: Place) -> Self {
         let middle = Hum::new(GREEN_CENTER, GREEN_WIDTH, place.rate);
         Self { pink: Pink::new(place), middle }
     }
 
-    pub fn next(&mut self) -> f32 {
+    fn next(&mut self) -> f32 {
         self.middle.next(self.pink.flat.white.next()) + GREEN_REST * self.pink.next()
     }
 }
@@ -79,12 +80,12 @@ pub struct Blue {
     rise: Rise,
 }
 
-impl Blue {
-    pub fn new(place: Place) -> Self {
+impl Source for Blue {
+    fn new(place: Place) -> Self {
         Self { pink: Pink::new(place), rise: Rise::new(place) }
     }
 
-    pub fn next(&mut self) -> f32 {
+    fn next(&mut self) -> f32 {
         self.rise.next(self.pink.next())
     }
 }
@@ -94,12 +95,12 @@ pub struct Violet {
     rise: Rise,
 }
 
-impl Violet {
-    pub fn new(place: Place) -> Self {
+impl Source for Violet {
+    fn new(place: Place) -> Self {
         Self { flat: Flat::new(place), rise: Rise::new(place) }
     }
 
-    pub fn next(&mut self) -> f32 {
+    fn next(&mut self) -> f32 {
         self.rise.next(self.flat.next())
     }
 }
