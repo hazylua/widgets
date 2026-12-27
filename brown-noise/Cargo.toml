@@ -1,7 +1,7 @@
 [package]
 name = "brown-noise"
 description = "A desktop widget that plays brown noise"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,9 +13,13 @@ anyhow = { workspace = true }
 cpal = "0.18.2"
 eframe = { workspace = true }
 realfft = "3.5.1"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 self-egui = { workspace = true }
 serde = { workspace = true }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
 toml = { workspace = true }
+ureq = { version = "3.6.1", default-features = false, features = ["platform-verifier", "rustls-no-provider", "win-system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
 tray-icon = { version = "0.29.0", default-features = false }

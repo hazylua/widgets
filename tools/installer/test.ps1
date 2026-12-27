@@ -41,6 +41,15 @@ $portable = Start-Process "$packed\brown-noise.exe" '--quit' -Wait -PassThru
 Assert-That 'the portable version runs' ($portable.ExitCode -eq 0)
 Assert-That 'keeps its settings beside itself' (Test-Path "$packed\data")
 
+Remove-Item "$packed\data" -Recurse
+Set-Content "$packed\README.txt" 'an older version'
+$inside = "`"/DIR=$packed`"", '/PORTABLE=yes', '"/START=--quit"'
+Assert-That 'updates the portable version' ((Invoke-Silently $setup $inside) -eq 0)
+Assert-That 'replaced its files' ((Get-FileHash "$packed\README.txt").Hash -eq (Get-FileHash "$app\README.txt").Hash)
+Assert-That 'stays portable' ((Test-Path "$packed\portable.txt") -and -not (Test-Path "$packed\unins000.exe"))
+foreach ($try in 1..20) { if (-not (Test-Path "$packed\data\running.lock")) { Start-Sleep -Milliseconds 500 } }
+Assert-That 'opens it again' (Test-Path "$packed\data\running.lock")
+
 $lock = [IO.File]::Open("$settings\running.lock", 'Open', 'ReadWrite', 'ReadWrite')
 $lock.Lock(0, [long]::MaxValue)
 Assert-That 'refuses to update while it runs' ((Invoke-Silently $setup) -ne 0)
