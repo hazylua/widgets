@@ -91,8 +91,13 @@ impl Playback {
     }
 
     pub fn hold_open(&self) -> HeldOpen<'_> {
-        self.send(Change::Hush(true), Some(Order::Hold));
-        HeldOpen { playback: self }
+        self.orders.send(Order::Hold).expect("the keeper runs until this is dropped");
+        HeldOpen { playback: self, hush: Some(self.hush()) }
+    }
+
+    pub fn hush(&self) -> Hush<'_> {
+        self.send(Change::Hush, None);
+        Hush { playback: self }
     }
 
     fn send(&self, change: Change, order: Option<Order>) {
@@ -129,8 +134,19 @@ impl Playback {
     }
 }
 
+pub struct Hush<'a> {
+    playback: &'a Playback,
+}
+
+impl Drop for Hush<'_> {
+    fn drop(&mut self) {
+        self.playback.send(Change::EndHush, None);
+    }
+}
+
 pub struct HeldOpen<'a> {
     playback: &'a Playback,
+    hush: Option<Hush<'a>>,
 }
 
 impl HeldOpen<'_> {
@@ -138,14 +154,16 @@ impl HeldOpen<'_> {
         self.playback.send(Change::Drive(drive), None);
     }
 
-    pub fn hush(&self, is_hushed: bool) {
-        self.playback.send(Change::Hush(is_hushed), None);
+    pub fn hush(&mut self, is_hushed: bool) {
+        if is_hushed != self.hush.is_some() {
+            self.hush = is_hushed.then(|| self.playback.hush());
+        }
     }
 }
 
 impl Drop for HeldOpen<'_> {
     fn drop(&mut self) {
-        self.playback.send(Change::Hush(false), Some(Order::Release));
+        self.playback.orders.send(Order::Release).expect("the keeper runs until this is dropped");
     }
 }
 

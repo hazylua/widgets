@@ -4,9 +4,10 @@ use std::sync::Arc;
 use realfft::num_complex::Complex64;
 
 use super::drive::{Drive, Oscillator, PILOT_OFFSETS};
-use super::hums::{self, Hum, hann};
+use super::hums::{self, Hum};
 use super::path::Path;
 use super::{Failure, Reduction};
+use crate::hearing::hann;
 
 const SETTLE_SECONDS: f64 = 1.0;
 const WINDOW_SECONDS: f64 = 2.0;

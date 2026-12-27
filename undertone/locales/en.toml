@@ -4,6 +4,7 @@ settings = "Settings"
 closeSettings = "Close settings"
 hide = "Hide"
 quit = "Quit"
+experimental = "Experimental"
 
 [status]
 fading = "Fading in, {time} left"
@@ -41,9 +42,27 @@ airplane = "Airplane"
 fan = "Fan"
 train = "Train"
 
+[microphone]
+none = "No microphone"
+refused = "The microphone didn't open: {cause}"
+stopped = "The microphone stopped: {cause}"
+
+[match]
+title = "Match sound"
+how = "To cover a sound with noise, let the microphone hear it for 10 seconds."
+start = "Start listening"
+again = "Listen again"
+stop = "Stop listening"
+volume = "Turn up the volume until you stop noticing the sound."
+silence = "The microphone didn't pick up any sound"
+notStarted = "Listening didn't start: {cause}"
+
+[match.listening]
+one = "Listening, {count} second left"
+other = "Listening, {count} seconds left"
+
 [hum]
 title = "Cancel hum"
-experimental = "Experimental"
 start = "Start canceling"
 stop = "Stop canceling"
 place = "Put the microphone by your ear, because the hum only gets quieter around it."
@@ -53,9 +72,6 @@ hertz = "{hertz} Hz"
 quieter = "{decibels} dB quieter"
 louder = "{decibels} dB louder"
 unchanged = "No change"
-noMicrophone = "No microphone"
-microphoneRefused = "The microphone didn't open: {cause}"
-microphoneStopped = "The microphone stopped: {cause}"
 noHum = "The microphone didn't pick up a steady hum between 30 and 500 Hz"
 speakersNotHeard = "The microphone didn't pick up the test tones"
 speakersTooQuiet = "The speakers are too quiet to cancel the hum. Turn up the system volume."

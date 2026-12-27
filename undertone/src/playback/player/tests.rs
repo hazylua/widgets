@@ -106,14 +106,16 @@ fn canceling_goes_on_while_the_noise_is_paused_and_ignores_the_volume() {
 }
 
 #[test]
-fn a_hush_ends_where_the_noise_was() {
+fn the_noise_comes_back_after_the_last_hush() {
     let (mut player, changes) = player();
     changes.send(Change::Play { fade_seconds: 0.0 }).unwrap();
     let usual = level(&run(&mut player, 5.0));
-    changes.send(Change::Hush(true)).unwrap();
-    run(&mut player, 1.0);
-    assert!(level(&run(&mut player, 1.0)) < usual / 500.0);
-    changes.send(Change::Hush(false)).unwrap();
+    for change in [Change::Hush, Change::Hush, Change::EndHush] {
+        changes.send(change).unwrap();
+        run(&mut player, 1.0);
+        assert!(level(&run(&mut player, 1.0)) < usual / 500.0);
+    }
+    changes.send(Change::EndHush).unwrap();
     run(&mut player, 1.0);
     assert!((level(&run(&mut player, 5.0)) / usual - 1.0).abs() < 0.3);
 }

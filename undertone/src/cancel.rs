@@ -1,7 +1,6 @@
 mod control;
 mod drive;
 mod hums;
-mod microphone;
 mod path;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -10,10 +9,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
+use crate::microphone::Microphone;
 use crate::playback::{Playback, Problem, TAPPED};
 use crate::tap::Tap;
 use control::{Control, Stage};
-use microphone::Microphone;
 
 pub use drive::{Drive, Voice};
 
@@ -115,7 +114,7 @@ fn cancel(playback: &Playback, shared: &Shared) -> Result<(), Failure> {
     let (sender, heard) = mpsc::channel();
     let microphone = Microphone::open(sender).map_err(Failure::Microphone)?;
     shared.rate.store(microphone.rate, Ordering::Relaxed);
-    let speakers = playback.hold_open();
+    let mut speakers = playback.hold_open();
     let mut control = Control::new(microphone.rate);
     let mut opened = None;
     let mut stage = None;

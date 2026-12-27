@@ -10,7 +10,7 @@ A small window that plays background noise and shows its spectrum. The noise is 
   - **Pink:** Wind comes in gusts, and Fan has a low tone under moving air.
   - **Brown:** Waves swells like the sea, Airplane has the hum of an aircraft cabin, and Train knocks over the rail joints.
 - **Volume:** the slider, or the scroll wheel anywhere in the window, 5% a notch.
-- **Cancel hum:** an experiment, see [below](#cancel-a-hum).
+- **Match sound and Cancel hum:** experiments against sounds you want to get rid of, see [below](#match-a-sound).
 - **Fade at login:** none, or 10 seconds to 30 minutes. The round arrow plays the fade again from silence. Play and pause use a short fade.
 - **Spectrum:** 40 bars from 30 Hz to 16 kHz. It follows the fade but not the volume, so the bars stay readable when the volume is low.
 - **Start at login:** on from the first start. Turn it off in the settings. If you move the program, start it once from its new place.
@@ -19,6 +19,14 @@ A small window that plays background noise and shows its spectrum. The noise is 
 On a Linux desktop without tray icons, such as GNOME without an extension, the X minimizes the window instead.
 
 Space plays and pauses. Settings are in `%APPDATA%\undertone` on Windows, in the `data` folder beside the portable version, and in `~/.config/undertone` on Linux.
+
+## Match a sound
+
+"Match sound" covers a sound, such as the bass of someone else's music or voices, with a steady noise in the same frequencies. While the sound is playing, it listens for ten seconds with the default microphone, with its own noise silent, and then plays the match. The match is kept until you listen again or reset the settings.
+
+- It uses how loud each third of an octave is at the loud moments, between 28 Hz and 11 kHz. For a sound that comes and goes, it leaves out what's always there, such as the microphone's hiss.
+- The noise has to be about as loud as the sound where you are. Small speakers may not manage deep bass, and no noise covers a vibration in the floor.
+- The sound isn't saved or sent anywhere, only the 26 levels.
 
 ## Cancel a hum
 

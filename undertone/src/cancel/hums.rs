@@ -4,6 +4,8 @@ use std::ops::Range;
 use realfft::RealFftPlanner;
 use realfft::num_complex::Complex64;
 
+use crate::hearing::{a_weight, hann};
+
 pub const MOST: usize = 4;
 pub const SECONDS: f64 = 4.0;
 
@@ -54,10 +56,6 @@ pub fn level_at(samples: &[f32], hertz: f64, rate: f64) -> Complex64 {
     sum * 2.0 / samples.len() as f64
 }
 
-pub fn hann(index: usize, length: usize) -> f64 {
-    1.0 - (TAU * index as f64 / length as f64).cos()
-}
-
 fn powers(samples: &[f32]) -> Vec<f64> {
     let transform = RealFftPlanner::<f64>::new().plan_fft_forward(samples.len());
     let mut input: Vec<f64> = samples
@@ -97,14 +95,6 @@ fn is_steady(samples: &[f32], hum: Hum, rate: f64) -> bool {
         .chunks_exact((PIECE_SECONDS * rate) as usize)
         .map(|piece| level_at(piece, hum.hertz, rate).norm() / hum.level)
         .all(|share| (STEADY..1.0 / STEADY).contains(&share))
-}
-
-// https://en.wikipedia.org/wiki/A-weighting#A
-fn a_weight(hertz: f64) -> f64 {
-    let square = hertz * hertz;
-    let [first, second, third, fourth] =
-        [20.6_f64, 107.7, 737.9, 12_194.0].map(|corner| square + corner * corner);
-    1.2589 * 12_194_f64.powi(2) * square * square / (first * (second * third).sqrt() * fourth)
 }
 
 #[cfg(test)]

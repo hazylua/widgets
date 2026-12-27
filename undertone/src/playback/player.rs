@@ -19,7 +19,8 @@ pub enum Change {
     Pause { fade_seconds: f32 },
     Volume(f32),
     Sound(Sound),
-    Hush(bool),
+    Hush,
+    EndHush,
     Drive(Arc<Drive>),
 }
 
@@ -34,8 +35,8 @@ pub struct Player {
     blend: f32,
     fade: Fade,
     onset: f32,
-    hush: f32,
-    wanted_hush: f32,
+    unhushed: f32,
+    hushes: u32,
     canceling: Option<Voice>,
     volume: f32,
     wanted_volume: f32,
@@ -61,8 +62,8 @@ impl Player {
             blend: 0.0,
             fade: Fade::silent(),
             onset: 0.0,
-            hush: 1.0,
-            wanted_hush: 1.0,
+            unhushed: 1.0,
+            hushes: 0,
             canceling: None,
             volume,
             wanted_volume: volume,
@@ -94,9 +95,8 @@ impl Player {
                     self.fade.restart(fade_seconds, self.rate);
                 }
                 Change::Pause { fade_seconds } => self.fade.fall(fade_seconds, self.rate),
-                Change::Hush(is_hushed) => {
-                    self.wanted_hush = if is_hushed { 0.0 } else { 1.0 };
-                }
+                Change::Hush => self.hushes += 1,
+                Change::EndHush => self.hushes -= 1,
                 Change::Drive(drive) => self.canceling = Some(Voice::new(drive, self.rate)),
                 Change::Volume(volume) => self.wanted_volume = volume,
                 Change::Sound(sound) => {
@@ -121,8 +121,9 @@ impl Player {
             }
         }
         self.onset = (self.onset + 1.0 / (ONSET_SECONDS * self.rate)).min(1.0);
-        self.hush += (self.wanted_hush - self.hush) / (HUSH_SECONDS * self.rate);
-        let faded = self.fade.next() * self.onset * self.hush;
+        let wanted = if self.hushes == 0 { 1.0 } else { 0.0 };
+        self.unhushed += (wanted - self.unhushed) / (HUSH_SECONDS * self.rate);
+        let faded = self.fade.next() * self.onset * self.unhushed;
         self.shared.tap.push((sample[0] + sample[1]) * FRAC_1_SQRT_2 * faded);
         self.volume += (self.wanted_volume - self.volume) / (VOLUME_SECONDS * self.rate);
         let gain = faded * self.volume * self.volume;

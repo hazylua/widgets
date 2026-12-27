@@ -1,5 +1,6 @@
 mod controls;
 mod hum;
+mod matching;
 mod options;
 mod sidebar;
 mod spectrum_view;
@@ -21,6 +22,7 @@ use self_egui::widgets::short_wordmark;
 
 use crate::cancel::Canceler;
 use crate::instance::{Call, Instance};
+use crate::matching::Matcher;
 use crate::messages::message;
 use crate::noise::Color;
 use crate::playback::{Playback, Problem, TAPPED};
@@ -31,13 +33,13 @@ use crate::tray::{Request, Tray};
 use crate::update::{self, State, Updates};
 use crate::{autostart, icon, tray};
 use controls::Glyph;
-use sidebar::Sidebar;
+use sidebar::{Page, Sidebar};
 
 pub const SHORT_FADE: f32 = 1.0;
 
 const PAUSE_FADE: f32 = 0.6;
 const WIDTH: f32 = 440.0;
-const HEIGHT: f32 = 302.0;
+const HEIGHT: f32 = 336.0;
 const OPTIONS_HEIGHT: f32 = 260.0;
 const FAILURE_HEIGHT: f32 = 36.0;
 const HEAD: f32 = 40.0;
@@ -45,7 +47,7 @@ const SIDEBAR_WIDTH: f32 = 124.0;
 const SIDEBAR_PADDING: f32 = 8.0;
 const PADDING: f32 = 12.0;
 const PLAYING_HEIGHT: f32 = 20.0;
-const SPECTRUM_HEIGHT: f32 = 170.0;
+const SPECTRUM_HEIGHT: f32 = 204.0;
 const VOLUME_PER_NOTCH: f32 = 0.05;
 const NOTCH: f32 = 50.0;
 const FRAME: Duration = Duration::from_millis(33);
@@ -126,6 +128,7 @@ struct Widget {
     before_reset: Option<Settings>,
     playback: Arc<Playback>,
     canceler: Canceler,
+    matcher: Matcher,
     microphone_spectrum: Spectrum,
     sidebar: Sidebar,
     spectrum: Spectrum,
@@ -161,12 +164,13 @@ impl Widget {
         let playback = Arc::new(start.playback);
         Ok(Self {
             folder: start.folder,
+            sidebar: Sidebar::new(start.settings.sound),
             settings: start.settings,
             before_reset: None,
             canceler: Canceler::new(Arc::clone(&playback)),
+            matcher: Matcher::new(Arc::clone(&playback)),
             playback,
             microphone_spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
-            sidebar: Sidebar::new(),
             spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
             samples: vec![0.0; TAPPED],
             scrolled: 0.0,
@@ -335,9 +339,11 @@ impl Widget {
         let size = vec2(ui.available_width(), PLAYING_HEIGHT);
         ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
             let sound = self.settings.sound;
-            let color = egui::RichText::new(sidebar::color_name(Color::of(sound)))
-                .font(theme::semibold(tokens::SIZE_TYPE_BODY));
-            ui.add(egui::Label::new(color).selectable(false));
+            if let Some(color) = Color::of(sound) {
+                let color = egui::RichText::new(sidebar::color_name(color))
+                    .font(theme::semibold(tokens::SIZE_TYPE_BODY));
+                ui.add(egui::Label::new(color).selectable(false));
+            }
             let preset = egui::RichText::new(sidebar::preset_name(sound))
                 .color(theme::colors(ui).text_muted);
             ui.add(egui::Label::new(preset).selectable(false));
@@ -408,6 +414,7 @@ impl eframe::App for Widget {
             tray.match_taskbar();
             tray.offer_update(self.updates.state().offered().map(|release| release.version));
         }
+        self.play_match(ctx);
         let calls: Vec<Call> = self.calls.try_iter().collect();
         for call in calls {
             match call {
@@ -451,7 +458,7 @@ impl eframe::App for Widget {
         let side = Rect::from_min_max(pos2(whole.left(), top), pos2(left, whole.bottom()));
         let picked = ui
             .scope_builder(UiBuilder::new().max_rect(side.shrink(SIDEBAR_PADDING)), |ui| {
-                self.sidebar.show(ui, self.settings.sound)
+                self.sidebar.show(ui, self.settings.sound, self.settings.matched)
             })
             .inner;
         if let Some(sound) = picked {
@@ -459,14 +466,16 @@ impl eframe::App for Widget {
         }
         ui.scope_builder(UiBuilder::new().max_rect(sheet.shrink(PADDING)), |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(8.0);
-            if self.sidebar.shows_hum() {
-                self.hum(ui);
-            } else {
-                self.playing(ui);
-                let size = vec2(ui.available_width(), SPECTRUM_HEIGHT);
-                let (place, _) = ui.allocate_exact_size(size, Sense::hover());
-                spectrum_view::paint(ui, place, self.spectrum.bars());
-                self.player(ui);
+            match self.sidebar.page() {
+                Page::Hum => self.hum(ui),
+                Page::Match => self.matching(ui),
+                Page::Noise => {
+                    self.playing(ui);
+                    let size = vec2(ui.available_width(), SPECTRUM_HEIGHT);
+                    let (place, _) = ui.allocate_exact_size(size, Sense::hover());
+                    spectrum_view::paint(ui, place, self.spectrum.bars());
+                    self.player(ui);
+                }
             }
             if self.has_options {
                 self.options(ui);
@@ -563,6 +572,33 @@ fn problem_text(problem: &Problem) -> String {
         Problem::NoDevice => message!("status.noDevice").to_owned(),
         Problem::Refused(cause) => message!("status.refused", cause = cause),
     }
+}
+
+fn microphone_text(problem: &Problem) -> String {
+    match problem {
+        Problem::NoDevice => message!("microphone.none").to_owned(),
+        Problem::Refused(cause) => message!("microphone.refused", cause = cause),
+    }
+}
+
+fn microphone_stopped_text(problem: &Problem) -> String {
+    match problem {
+        Problem::NoDevice => message!("microphone.none").to_owned(),
+        Problem::Refused(cause) => message!("microphone.stopped", cause = cause),
+    }
+}
+
+fn experiment_title(ui: &mut Ui, title: &str) {
+    let title = egui::RichText::new(title).font(theme::semibold(tokens::SIZE_TYPE_BODY));
+    ui.add(egui::Label::new(title).selectable(false));
+    let note =
+        egui::RichText::new(message!("window.experimental")).color(theme::colors(ui).text_muted);
+    ui.add(egui::Label::new(note).selectable(false));
+}
+
+fn report_line(ui: &mut Ui, text: &str, color: egui::Color32) {
+    let text = egui::RichText::new(text).size(tokens::SIZE_TYPE_META).color(color);
+    ui.add(egui::Label::new(text).selectable(false).wrap());
 }
 
 fn clock(seconds: f32) -> String {

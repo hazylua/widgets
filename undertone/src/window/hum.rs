@@ -1,13 +1,13 @@
-use eframe::egui::{Align, Color32, Context, Label, Layout, RichText, Sense, Ui, UiBuilder, vec2};
+use eframe::egui::{Align, Context, Layout, Sense, Ui, UiBuilder, vec2};
 use self_egui::widgets::{Button, Variant};
 use self_egui::{theme, tokens};
 
 use super::{
-    FRAME, LONGEST_STEP, PLAYING_HEIGHT, SPECTRUM_HEIGHT, Widget, problem_text, spectrum_view,
+    FRAME, LONGEST_STEP, PLAYING_HEIGHT, SPECTRUM_HEIGHT, Widget, experiment_title,
+    microphone_stopped_text, microphone_text, problem_text, report_line, spectrum_view,
 };
 use crate::cancel::{Failure, Reduction, State};
 use crate::messages::message;
-use crate::playback::Problem;
 
 const REPORT_HEIGHT: f32 = 64.0;
 const ROW_HEIGHT: f32 = 16.0;
@@ -16,10 +16,14 @@ const HERTZ_WIDTH: f32 = 56.0;
 impl Widget {
     pub fn follow_microphone(&mut self, ctx: &Context) {
         let seconds = ctx.input(|input| input.stable_dt).min(LONGEST_STEP);
-        let rate = self.canceler.sample_rate();
-        let is_on = self.canceler.is_on();
-        if is_on && rate > 0 {
+        let (is_on, rate) = if self.matcher.is_listening() {
+            self.matcher.copy_latest(&mut self.samples);
+            (true, self.matcher.sample_rate())
+        } else {
             self.canceler.copy_latest(&mut self.samples);
+            (self.canceler.is_on(), self.canceler.sample_rate())
+        };
+        if is_on && rate > 0 {
             self.microphone_spectrum.follow(&self.samples, rate as f32, seconds);
         } else {
             self.microphone_spectrum.settle(seconds);
@@ -33,12 +37,7 @@ impl Widget {
         let gap = ui.spacing().item_spacing.y;
         let size = vec2(ui.available_width(), PLAYING_HEIGHT);
         ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-            let title =
-                RichText::new(message!("hum.title")).font(theme::semibold(tokens::SIZE_TYPE_BODY));
-            ui.add(Label::new(title).selectable(false));
-            let note =
-                RichText::new(message!("hum.experimental")).color(theme::colors(ui).text_muted);
-            ui.add(Label::new(note).selectable(false));
+            experiment_title(ui, message!("hum.title"));
         });
         let size = vec2(ui.available_width(), SPECTRUM_HEIGHT - REPORT_HEIGHT - gap);
         let (place, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -55,10 +54,11 @@ impl Widget {
             if ui.add(Button::new(Variant::Secondary, message!("hum.stop"))).clicked() {
                 self.canceler.stop();
             }
-        } else if ui.add(Button::new(Variant::Primary, message!("hum.start"))).clicked()
-            && let Err(error) = self.canceler.start()
-        {
-            self.failure = Some(message!("hum.notStarted", cause = error));
+        } else if ui.add(Button::new(Variant::Primary, message!("hum.start"))).clicked() {
+            self.matcher.stop();
+            if let Err(error) = self.canceler.start() {
+                self.failure = Some(message!("hum.notStarted", cause = error));
+            }
         }
     }
 }
@@ -66,21 +66,16 @@ impl Widget {
 fn report(ui: &mut Ui, state: &State) {
     let colors = theme::colors(ui);
     match state {
-        State::Off => line(ui, message!("hum.place"), colors.text_muted),
-        State::Finding => line(ui, message!("hum.finding"), colors.text_muted),
-        State::Measuring => line(ui, message!("hum.measuring"), colors.text_muted),
+        State::Off => report_line(ui, message!("hum.place"), colors.text_muted),
+        State::Finding => report_line(ui, message!("hum.finding"), colors.text_muted),
+        State::Measuring => report_line(ui, message!("hum.measuring"), colors.text_muted),
         State::Canceling(reductions) => {
             for reduction in reductions {
                 row(ui, reduction);
             }
         }
-        State::Failed(failure) => line(ui, &failure_text(failure), colors.danger),
+        State::Failed(failure) => report_line(ui, &failure_text(failure), colors.danger),
     }
-}
-
-fn line(ui: &mut Ui, text: &str, color: Color32) {
-    let text = RichText::new(text).size(tokens::SIZE_TYPE_META).color(color);
-    ui.add(Label::new(text).selectable(false).wrap());
 }
 
 fn row(ui: &mut Ui, reduction: &Reduction) {
@@ -114,15 +109,8 @@ fn change_text(decibels: f32) -> String {
 
 fn failure_text(failure: &Failure) -> String {
     match failure {
-        Failure::Microphone(Problem::NoDevice) | Failure::MicrophoneStopped(Problem::NoDevice) => {
-            message!("hum.noMicrophone").to_owned()
-        }
-        Failure::Microphone(Problem::Refused(cause)) => {
-            message!("hum.microphoneRefused", cause = cause)
-        }
-        Failure::MicrophoneStopped(Problem::Refused(cause)) => {
-            message!("hum.microphoneStopped", cause = cause)
-        }
+        Failure::Microphone(problem) => microphone_text(problem),
+        Failure::MicrophoneStopped(problem) => microphone_stopped_text(problem),
         Failure::Speakers(problem) => problem_text(problem),
         Failure::NoHum => message!("hum.noHum").to_owned(),
         Failure::SpeakersNotHeard => message!("hum.speakersNotHeard").to_owned(),

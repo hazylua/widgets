@@ -1,6 +1,7 @@
 mod brown;
 mod colors;
 mod machines;
+mod matched;
 mod motion;
 mod nature;
 mod presets;
@@ -10,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use brown::{Bright, Brown, Deep};
 use colors::{Blue, Flat, Green, Pink, Violet};
 use machines::{Cabin, Fan, Train};
+use matched::Matched;
+pub use matched::{BANDS, Profile, SILENT_BAND, band_edges};
 use nature::{Rain, Stream, Waves, Wind};
 use presets::{Soft, Source, Swell};
 
@@ -40,6 +43,7 @@ pub enum Sound {
     SwellBlue,
     SoftViolet,
     SwellViolet,
+    Matched(Profile),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,8 +60,8 @@ impl Color {
     pub const ALL: [Color; 6] =
         [Color::White, Color::Violet, Color::Blue, Color::Green, Color::Pink, Color::Brown];
 
-    pub fn of(sound: Sound) -> Self {
-        Self::ALL.into_iter().find(|color| color.presets().contains(&sound)).unwrap_or(Color::Brown)
+    pub fn of(sound: Sound) -> Option<Self> {
+        Self::ALL.into_iter().find(|color| color.presets().contains(&sound))
     }
 
     pub fn presets(self) -> &'static [Sound] {
@@ -105,6 +109,7 @@ impl Sound {
             Sound::SwellBlue => 0.107,
             Sound::SoftViolet => 0.345,
             Sound::SwellViolet => 0.069,
+            Sound::Matched(profile) => profile.level(),
         }
     }
 }
@@ -146,19 +151,22 @@ struct Channel {
 macro_rules! voices {
     ($($name:ident($voice:ty)),+ $(,)?) => {
         enum Voice {
-            $($name($voice)),+
+            $($name($voice),)+
+            Matched(Matched),
         }
 
         impl Voice {
             fn new(sound: Sound, place: Place) -> Self {
                 match sound {
-                    $(Sound::$name => Voice::$name(<$voice>::new(place))),+
+                    $(Sound::$name => Voice::$name(<$voice>::new(place)),)+
+                    Sound::Matched(profile) => Voice::Matched(Matched::new(profile, place)),
                 }
             }
 
             fn next(&mut self) -> f32 {
                 match self {
-                    $(Voice::$name(voice) => voice.next()),+
+                    $(Voice::$name(voice) => voice.next(),)+
+                    Voice::Matched(voice) => voice.next(),
                 }
             }
         }
