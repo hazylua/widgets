@@ -16,12 +16,28 @@ pause = "Pause"
 restart = "Fade in again"
 volume = "Volume"
 
+[sections]
+brown = "Brown"
+colors = "Colors"
+nature = "Nature"
+machines = "Machines"
+
 [sounds]
 brown = "Brown"
 deep = "Deep"
 bright = "Bright"
-cabin = "Cabin"
+white = "White"
+pink = "Pink"
+green = "Green"
+blue = "Blue"
+violet = "Violet"
 waves = "Waves"
+rain = "Rain"
+wind = "Wind"
+stream = "Stream"
+cabin = "Cabin"
+fan = "Fan"
+train = "Train"
 
 [settings]
 loginFade = "Fade in at login"

@@ -13,10 +13,11 @@ use eframe::egui::{
 };
 use self_egui::theme::{self, Labels};
 use self_egui::tokens;
+use self_egui::widgets::segmented;
 
 use crate::instance::{Call, Instance};
 use crate::messages::message;
-use crate::noise::Sound;
+use crate::noise::{Section, Sound};
 use crate::playback::{Playback, Problem, TAPPED};
 use crate::settings::Settings;
 use crate::spectrum::Spectrum;
@@ -30,8 +31,8 @@ pub const SHORT_FADE: f32 = 1.0;
 
 const PAUSE_FADE: f32 = 0.6;
 const WIDTH: f32 = 330.0;
-const HEIGHT: f32 = 232.0;
-const HEIGHT_WITH_OPTIONS: f32 = 492.0;
+const HEIGHT: f32 = 276.0;
+const HEIGHT_WITH_OPTIONS: f32 = 536.0;
 const FAILURE_HEIGHT: f32 = 36.0;
 const PADDING: i8 = 12;
 const SPECTRUM_HEIGHT: f32 = 96.0;
@@ -108,6 +109,7 @@ struct Widget {
     settings: Settings,
     before_reset: Option<Settings>,
     playback: Playback,
+    last_sounds: [Sound; Section::ALL.len()],
     spectrum: Spectrum,
     samples: Vec<f32>,
     tray: Option<Tray>,
@@ -142,6 +144,7 @@ impl Widget {
             settings: start.settings,
             before_reset: None,
             playback: start.playback,
+            last_sounds: Section::ALL.map(|section| section.sounds()[0]),
             spectrum: Spectrum::new(TAPPED, spectrum_view::BARS),
             samples: vec![0.0; TAPPED],
             tray,
@@ -313,8 +316,16 @@ impl Widget {
 
     fn player(&mut self, ui: &mut Ui) {
         let mut wanted = self.settings.clone();
-        let names = Sound::ALL.map(|sound| (sound, sound_name(sound)));
-        if self_egui::widgets::segmented(ui, &mut wanted.sound, &names) {
+        let mut section = Section::of(wanted.sound);
+        let names = Section::ALL.map(|section| (section, section_name(section)));
+        let is_moved = segmented(ui, &mut section, &names);
+        if is_moved {
+            self.last_sounds[Section::of(wanted.sound) as usize] = wanted.sound;
+            wanted.sound = self.last_sounds[section as usize];
+        }
+        let names: Vec<_> =
+            section.sounds().iter().map(|&sound| (sound, sound_name(sound))).collect();
+        if segmented(ui, &mut wanted.sound, &names) || is_moved {
             self.apply(ui.ctx(), wanted.clone());
         }
         ui.horizontal(|ui| {
@@ -457,13 +468,32 @@ fn listen_for_calls(instance: Instance, ctx: Context) -> std::io::Result<Receive
     Ok(calls)
 }
 
+fn section_name(section: Section) -> &'static str {
+    match section {
+        Section::Brown => message!("sections.brown"),
+        Section::Colors => message!("sections.colors"),
+        Section::Nature => message!("sections.nature"),
+        Section::Machines => message!("sections.machines"),
+    }
+}
+
 fn sound_name(sound: Sound) -> &'static str {
     match sound {
         Sound::Brown => message!("sounds.brown"),
         Sound::Deep => message!("sounds.deep"),
         Sound::Bright => message!("sounds.bright"),
-        Sound::Cabin => message!("sounds.cabin"),
+        Sound::White => message!("sounds.white"),
+        Sound::Pink => message!("sounds.pink"),
+        Sound::Green => message!("sounds.green"),
+        Sound::Blue => message!("sounds.blue"),
+        Sound::Violet => message!("sounds.violet"),
         Sound::Waves => message!("sounds.waves"),
+        Sound::Rain => message!("sounds.rain"),
+        Sound::Wind => message!("sounds.wind"),
+        Sound::Stream => message!("sounds.stream"),
+        Sound::Cabin => message!("sounds.cabin"),
+        Sound::Fan => message!("sounds.fan"),
+        Sound::Train => message!("sounds.train"),
     }
 }
 
