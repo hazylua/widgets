@@ -79,6 +79,8 @@ pub fn run(start: Start) -> anyhow::Result<()> {
                 ctx,
                 Labels { close: message!("window.hide"), menu: message!("window.settings") },
             );
+            #[cfg(windows)]
+            fill_the_frame(creation);
             if let Some(tray) = &tray {
                 tray.wake(ctx);
             }
@@ -86,6 +88,16 @@ pub fn run(start: Start) -> anyhow::Result<()> {
         }),
     )
     .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
+// https://github.com/rust-windowing/winit/blob/v0.30.13/src/platform_impl/windows/event_loop.rs#L1186
+#[cfg(windows)]
+fn fill_the_frame(creation: &eframe::CreationContext<'_>) {
+    use winit::platform::windows::WindowExtWindows;
+
+    if let Some(window) = creation.winit_window() {
+        window.set_undecorated_shadow(false);
+    }
 }
 
 struct Widget {

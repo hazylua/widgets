@@ -19,6 +19,7 @@ toml = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 tray-icon = { version = "0.29.0", default-features = false }
+winit = { version = "0.30.13", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.29.0", default-features = false, features = ["ksni"] }
