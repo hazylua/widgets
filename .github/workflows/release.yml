@@ -55,10 +55,10 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --pattern 'package-*' --dir packages
           mv packages/*/* .
           cat > notes.md <<NOTES
-          - **Installer (Windows):** \`brown-noise-$VERSION-installer.exe\` installs it for your user and adds it to the Start menu.
+          - **Installer (Windows):** \`brown-noise-$VERSION-installer.exe\` installs it for your Windows account only and adds it to the Start menu.
           - **Portable (Windows):** unpack \`brown-noise-$VERSION-portable.zip\` and start \`brown-noise.exe\`. Its settings stay in its own folder.
           - **Linux:** unpack \`brown-noise-$VERSION-linux.tar.gz\` and start \`brown-noise\`.
 
-          Windows may warn that it doesn't know Brown noise, because it isn't signed: choose **More info** and then **Run anyway**.
+          Brown noise isn't signed, so Windows may warn you when you start it. Choose **More info**, then **Run anyway**.
           NOTES
           gh release create "brown-noise-v$VERSION" --target "$GITHUB_SHA" --title "Brown noise $VERSION" --notes-file notes.md ./*.exe ./*.zip ./*.tar.gz
