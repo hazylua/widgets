@@ -1,0 +1,32 @@
+[package]
+name = "brown-noise"
+description = "A desktop widget that plays brown noise"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+cpal = "0.18.2"
+eframe = { workspace = true }
+realfft = "3.5.1"
+self-egui = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = { version = "0.29.0", default-features = false }
+winit = { version = "0.30.13", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.29.0", default-features = false, features = ["ksni"] }
+zbus = { version = "5.19.0", default-features = false, features = ["blocking-api"] }
+
+[build-dependencies]
+winresource = "0.1.34"
+
+[lints]
+workspace = true

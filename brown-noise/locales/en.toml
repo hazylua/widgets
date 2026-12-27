@@ -1,0 +1,47 @@
+[window]
+title = "Brown noise"
+settings = "Settings"
+closeSettings = "Close settings"
+hide = "Hide"
+quit = "Quit"
+
+[status]
+fading = "Fading in, {time} left"
+noDevice = "No sound device"
+refused = "No sound: {cause}"
+
+[controls]
+play = "Play"
+pause = "Pause"
+restart = "Fade in again"
+volume = "Volume"
+
+[sounds]
+brown = "Brown"
+deep = "Deep"
+bright = "Bright"
+cabin = "Cabin"
+waves = "Waves"
+
+[settings]
+loginFade = "Fade in at login"
+startAtLogin = "Start at login"
+startAtLoginFailed = "Start at login wasn't changed: {cause}"
+notSaved = "Settings weren't saved: {cause}"
+keepOnTop = "Keep on top of other windows"
+reset = "Reset settings"
+undoReset = "Undo reset"
+
+[fades]
+none = "No fade"
+seconds = "{count} seconds"
+
+[fades.minutes]
+one = "{count} minute"
+other = "{count} minutes"
+
+[tray]
+show = "Show"
+play = "Play"
+pause = "Pause"
+quit = "Quit"
