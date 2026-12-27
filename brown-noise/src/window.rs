@@ -32,6 +32,7 @@ const PAUSE_FADE: f32 = 0.6;
 const WIDTH: f32 = 330.0;
 const HEIGHT: f32 = 232.0;
 const HEIGHT_WITH_OPTIONS: f32 = 492.0;
+const FAILURE_HEIGHT: f32 = 36.0;
 const PADDING: i8 = 12;
 const SPECTRUM_HEIGHT: f32 = 96.0;
 const FRAME: Duration = Duration::from_millis(33);
@@ -246,7 +247,11 @@ impl Widget {
     }
 
     fn fit(&mut self, ctx: &Context) {
-        let height = if self.has_options { HEIGHT_WITH_OPTIONS } else { HEIGHT };
+        let height = match (self.has_options, self.failure_text()) {
+            (false, _) => HEIGHT,
+            (true, None) => HEIGHT_WITH_OPTIONS,
+            (true, Some(_)) => HEIGHT_WITH_OPTIONS + FAILURE_HEIGHT,
+        };
         if self.shown_height != height {
             self.shown_height = height;
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(WIDTH, height)));
@@ -414,15 +419,18 @@ impl eframe::App for Widget {
 }
 
 impl Widget {
-    fn failure(&mut self, ui: &mut Ui, whole: Rect) {
-        let failure = match self.updates.state() {
+    fn failure_text(&self) -> Option<String> {
+        match self.updates.state() {
             State::NotUpdated(_, cause) => Some(message!("update.notUpdated", cause = cause)),
             State::NotChecked(cause) if self.has_options => {
                 Some(message!("update.notChecked", cause = cause))
             }
             _ => self.failure.clone(),
-        };
-        let Some(failure) = failure else { return };
+        }
+    }
+
+    fn failure(&self, ui: &mut Ui, whole: Rect) {
+        let Some(failure) = self.failure_text() else { return };
         let colors = theme::colors(ui);
         let font = theme::sans(tokens::SIZE_TYPE_META);
         let room = whole.width() - 2.0 * f32::from(PADDING);
