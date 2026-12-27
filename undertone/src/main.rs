@@ -3,6 +3,7 @@
 mod autostart;
 mod fade;
 mod filters;
+mod former;
 mod icon;
 mod instance;
 mod messages;
@@ -37,6 +38,7 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let folder = settings::folder().context("there's no folder for settings")?;
+    former::take_over(&folder, QUIT_PATIENCE);
     fs::create_dir_all(&folder)?;
     if options.quits || options.updated_from.is_some() {
         instance::quit_first(&folder, QUIT_PATIENCE)?;

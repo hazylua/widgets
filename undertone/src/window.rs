@@ -55,7 +55,7 @@ pub fn run(start: Start) -> anyhow::Result<()> {
     let level =
         if start.settings.keep_on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal };
     let mut viewport = ViewportBuilder::default()
-        .with_app_id("brown-noise-widget")
+        .with_app_id("undertone")
         .with_title(message!("window.title"))
         .with_icon(IconData { rgba: icon::draw(ICON_SIZE), width: ICON_SIZE, height: ICON_SIZE })
         .with_inner_size([WIDTH, HEIGHT])
@@ -74,7 +74,7 @@ pub fn run(start: Start) -> anyhow::Result<()> {
         ..Default::default()
     };
     eframe::run_native(
-        "brown-noise-widget",
+        "undertone",
         options,
         Box::new(move |creation| {
             let ctx = &creation.egui_ctx;

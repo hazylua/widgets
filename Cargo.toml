@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["brown-noise"]
+members = ["undertone"]
 
 [workspace.package]
 edition = "2024"

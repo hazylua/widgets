@@ -1,4 +1,4 @@
-# Brown noise
+# undertone
 
 A small window that plays brown noise and shows its spectrum. The noise is made as it plays, so it never loops.
 
@@ -10,8 +10,10 @@ A small window that plays brown noise and shows its spectrum. The noise is made 
 
 On a Linux desktop without tray icons, such as GNOME without an extension, the X minimizes the window instead.
 
-Space plays and pauses. Settings are in `%APPDATA%\brown-noise-widget` on Windows, in the `data` folder beside the portable version, and in `~/.config/brown-noise-widget` on Linux.
+Space plays and pauses. Settings are in `%APPDATA%\undertone` on Windows, in the `data` folder beside the portable version, and in `~/.config/undertone` on Linux.
 
 ## Updates
 
 It looks for a newer release on GitHub when it starts and once a day. When there is one, a button beside the settings and an entry in the tray menu update it: it downloads the package, checks it against the SHA-256 that GitHub has for it, replaces the program where it is, installed or portable, and opens again as it was. The check sends nothing but a request to GitHub, and the settings turn it off.
+
+undertone was called Brown noise until 0.1.1. That version updates itself to undertone and keeps its settings. 0.1.0 needs the installer, or a newer zip.

@@ -9,7 +9,7 @@ use crate::start::VERSION;
 use crate::update::Release;
 use crate::update::package::Restart;
 
-const PROGRAM: &str = "brown-noise";
+const PROGRAM: &str = "undertone";
 const BESIDE_IT: [&str; 4] =
     ["README.txt", "LICENSE.txt", "licenses/Apache-2.0.txt", "licenses/Rust-crates.txt"];
 
@@ -66,7 +66,7 @@ mod tests {
     use crate::update::Version;
 
     fn archive(folder: &Path, version: &str) -> PathBuf {
-        let name = "brown-noise-9.9.9-linux";
+        let name = "undertone-9.9.9-linux";
         let packed = folder.join(name);
         fs::create_dir_all(packed.join("licenses")).unwrap();
         let program = packed.join(PROGRAM);
@@ -84,7 +84,7 @@ mod tests {
     }
 
     fn update(name: &str, version: &str, check: impl FnOnce(&Path, anyhow::Result<Command>)) {
-        let folder = env::temp_dir().join(format!("brown-noise-{name}-{}", std::process::id()));
+        let folder = env::temp_dir().join(format!("undertone-{name}-{}", std::process::id()));
         let installed = folder.join("installed");
         fs::create_dir_all(&installed).unwrap();
         fs::write(installed.join("renamed"), "old").unwrap();

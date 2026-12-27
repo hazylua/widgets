@@ -44,7 +44,7 @@ mod tests {
 
     #[test]
     fn updates_the_folder_it_runs_from() {
-        let folder = env::temp_dir().join(format!("brown-noise-options-{}", std::process::id()));
+        let folder = env::temp_dir().join(format!("undertone-options-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let portable = "/PORTABLE=yes".to_owned();
         let found = options(&folder, &folder, Restart { is_playing: false });

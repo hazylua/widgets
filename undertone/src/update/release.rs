@@ -2,7 +2,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-const TAG_PREFIX: &str = "brown-noise-v";
+const TAG_PREFIX: &str = "undertone-v";
 const HASH_PREFIX: &str = "sha256:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -69,9 +69,9 @@ pub fn newest(answer: &[u8]) -> serde_json::Result<Option<Release>> {
 
 pub fn package_name(version: Version) -> String {
     if cfg!(windows) {
-        format!("brown-noise-{version}-installer.exe")
+        format!("undertone-{version}-installer.exe")
     } else {
-        format!("brown-noise-{version}-linux.tar.gz")
+        format!("undertone-{version}-linux.tar.gz")
     }
 }
 
@@ -124,13 +124,13 @@ mod tests {
         };
         let answer = [
             release("clock-v9.0.0", "9.0.0", false),
-            release("brown-noise-v0.9.0", "0.9.0", false),
-            release("brown-noise-v0.10.0", "0.10.0", false),
-            release("brown-noise-v0.11.0", "0.11.0", true),
+            release("undertone-v0.9.0", "0.9.0", false),
+            release("undertone-v0.10.0", "0.10.0", false),
+            release("undertone-v0.11.0", "0.11.0", true),
         ];
         let newest = newest(format!("[{}]", answer.join(",")).as_bytes()).unwrap().unwrap();
         assert_eq!(newest.version, version("0.10.0"));
-        assert_eq!(newest.url, "http://brown-noise-v0.10.0");
+        assert_eq!(newest.url, "http://undertone-v0.10.0");
         assert_eq!(newest.sha256, [0x0f; 32]);
     }
 
@@ -138,12 +138,12 @@ mod tests {
     fn a_release_without_a_checkable_package_is_skipped() {
         let package = package_name(version("0.3.0"));
         for (name, digest) in [
-            ("brown-noise-0.3.0-portable.zip", &*digest()),
+            ("undertone-0.3.0-portable.zip", &*digest()),
             (&package, "null"),
             (&package, "\"sha256:0f\""),
             (&package, "\"md5:0f\""),
         ] {
-            let answer = format!("[{}]", published("brown-noise-v0.3.0", name, digest, false));
+            let answer = format!("[{}]", published("undertone-v0.3.0", name, digest, false));
             assert_eq!(newest(answer.as_bytes()).unwrap(), None, "{answer}");
         }
         assert_eq!(newest(b"[]").unwrap(), None);

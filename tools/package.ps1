@@ -15,7 +15,7 @@ function Get-CrateLicenses($metadata, $target) {
     ''
     $crates = @{}
     foreach ($package in $metadata.packages) { $crates["$($package.name) v$($package.version)"] = $package }
-    $names = Invoke-Cargo tree --locked -p brown-noise --edges normal --target $target --prefix none --format '{p}' |
+    $names = Invoke-Cargo tree --locked -p undertone --edges normal --target $target --prefix none --format '{p}' |
         ForEach-Object { ($_ -split ' ')[0..1] -join ' ' } | Sort-Object -Unique
     foreach ($name in $names) {
         $package = $crates[$name]
@@ -41,17 +41,17 @@ function Get-CrateLicenses($metadata, $target) {
 
 $target = if ($IsLinux) { 'x86_64-unknown-linux-gnu' } else { 'x86_64-pc-windows-msvc' }
 $metadata = Invoke-Cargo metadata --locked --format-version 1 --filter-platform $target | ConvertFrom-Json
-$version = ($metadata.packages | Where-Object { $_.name -eq 'brown-noise' -and -not $_.source }).version
-Invoke-Cargo build --locked --release -p brown-noise
+$version = ($metadata.packages | Where-Object { $_.name -eq 'undertone' -and -not $_.source }).version
+Invoke-Cargo build --locked --release -p undertone
 
 $output = 'target/package'
 if (Test-Path $output) { Remove-Item $output -Recurse -Force }
-$name = if ($IsLinux) { "brown-noise-$version-linux" } else { "brown-noise-$version-portable" }
+$name = if ($IsLinux) { "undertone-$version-linux" } else { "undertone-$version-portable" }
 $folder = "$output/$name"
 New-Item -ItemType Directory "$folder/licenses" | Out-Null
-Copy-Item ($IsLinux ? 'target/release/brown-noise' : 'target/release/brown-noise.exe') $folder
+Copy-Item ($IsLinux ? 'target/release/undertone' : 'target/release/undertone.exe') $folder
 Copy-Item 'LICENSE' "$folder/LICENSE.txt"
-Copy-Item 'brown-noise/README.md' "$folder/README.txt"
+Copy-Item 'undertone/README.md' "$folder/README.txt"
 Copy-Item 'tools/licenses/Apache-2.0.txt' "$folder/licenses"
 [IO.File]::WriteAllLines("$PWD/$folder/licenses/Rust-crates.txt", [string[]](Get-CrateLicenses $metadata $target))
 
@@ -61,7 +61,7 @@ if ($IsLinux) {
 } else {
     $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
     if (-not (Test-Path $compiler)) { throw 'The installer needs Inno Setup 6, from https://jrsoftware.org/isinfo.php' }
-    & $compiler /Qp "/DVersion=$version" "/DSource=$PWD\target\package\$name" 'tools\installer\brown-noise.iss'
+    & $compiler /Qp "/DVersion=$version" "/DSource=$PWD\target\package\$name" 'tools\installer\undertone.iss'
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
     Copy-Item 'tools/portable.txt' $folder
     Compress-Archive $folder "$output/$name.zip"

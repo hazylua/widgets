@@ -61,7 +61,7 @@ fn file(folder: &Path) -> PathBuf {
 }
 
 pub fn folder() -> Option<PathBuf> {
-    portable().or_else(|| config_home().map(|home| home.join("brown-noise-widget")))
+    portable().or_else(|| config_home().map(|home| home.join("undertone")))
 }
 
 fn portable() -> Option<PathBuf> {
@@ -90,7 +90,7 @@ mod tests {
     use super::*;
 
     fn with_file(name: &str, text: &str, check: impl FnOnce(&Path)) {
-        let folder = env::temp_dir().join(format!("brown-noise-{name}-{}", std::process::id()));
+        let folder = env::temp_dir().join(format!("undertone-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         fs::write(file(&folder), text).unwrap();
         check(&folder);
