@@ -3,7 +3,7 @@ use std::{env, fs, io};
 
 use serde::{Deserialize, Serialize};
 
-use crate::noise::Sound;
+use crate::noise::{Profile, Sound};
 
 const PORTABLE_MARKER: &str = "portable.txt";
 
@@ -13,6 +13,7 @@ pub const FADES: [u32; 7] = [0, 10, 30, 60, 300, 600, 1800];
 #[serde(default)]
 pub struct Settings {
     pub sound: Sound,
+    pub matched: Option<Profile>,
     pub volume: f32,
     pub login_fade_seconds: u32,
     pub start_at_login: bool,
@@ -25,6 +26,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             sound: Sound::default(),
+            matched: None,
             volume: 0.5,
             login_fade_seconds: 60,
             start_at_login: true,
@@ -88,6 +90,7 @@ pub fn config_home() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::noise::BANDS;
 
     fn with_file(name: &str, text: &str, check: impl FnOnce(&Path)) {
         let folder = env::temp_dir().join(format!("undertone-{name}-{}", std::process::id()));
@@ -102,7 +105,8 @@ mod tests {
         with_file("saved", "", |folder| {
             assert_eq!(Settings::load(folder), Settings::default());
             let settings = Settings {
-                sound: Sound::Waves,
+                sound: Sound::Matched(Profile([-3; BANDS])),
+                matched: Some(Profile([-3; BANDS])),
                 volume: 0.3,
                 login_fade_seconds: 600,
                 start_at_login: false,

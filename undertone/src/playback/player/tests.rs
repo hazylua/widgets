@@ -2,6 +2,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::mpsc::{self, Sender};
 
+use realfft::num_complex::Complex64;
+
 use super::*;
 use crate::tap::Tap;
 
@@ -14,6 +16,7 @@ fn player() -> (Player, Sender<Change>) {
         seconds_left: AtomicU32::new(0),
         is_silent: AtomicBool::new(true),
         is_open: AtomicBool::new(false),
+        times_opened: AtomicU32::new(0),
         problem: Mutex::new(None),
     });
     let (changes, incoming) = mpsc::channel();
@@ -85,4 +88,34 @@ fn volume_changes_what_is_heard_but_not_what_is_drawn() {
     let mut drawn = [0.0; 16];
     player.shared.tap.copy_latest(&mut drawn);
     assert!(level(&drawn) > 0.0);
+}
+
+#[test]
+fn canceling_goes_on_while_the_noise_is_paused_and_ignores_the_volume() {
+    let (mut player, changes) = player();
+    let drive = Arc::new(Drive::silent([100.0].into_iter()));
+    drive.tones[0].set_wave(Complex64::new(0.1, 0.0));
+    changes.send(Change::Volume(0.0)).unwrap();
+    changes.send(Change::Drive(Arc::clone(&drive))).unwrap();
+    run(&mut player, 0.5);
+    assert!((level(&run(&mut player, 1.0)) - 0.1 * FRAC_1_SQRT_2).abs() < 0.001);
+    assert!(!player.shared.is_silent.load(Ordering::Relaxed));
+    drive.silence();
+    run(&mut player, 1.0);
+    assert!(player.shared.is_silent.load(Ordering::Relaxed));
+}
+
+#[test]
+fn the_noise_comes_back_after_the_last_hush() {
+    let (mut player, changes) = player();
+    changes.send(Change::Play { fade_seconds: 0.0 }).unwrap();
+    let usual = level(&run(&mut player, 5.0));
+    for change in [Change::Hush, Change::Hush, Change::EndHush] {
+        changes.send(change).unwrap();
+        run(&mut player, 1.0);
+        assert!(level(&run(&mut player, 1.0)) < usual / 500.0);
+    }
+    changes.send(Change::EndHush).unwrap();
+    run(&mut player, 1.0);
+    assert!((level(&run(&mut player, 5.0)) / usual - 1.0).abs() < 0.3);
 }

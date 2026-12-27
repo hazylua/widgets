@@ -10,6 +10,7 @@ A small window that plays background noise and shows its spectrum. The noise is 
   - **Pink:** Wind comes in gusts, and Fan has a low tone under moving air.
   - **Brown:** Waves swells like the sea, Airplane has the hum of an aircraft cabin, and Train knocks over the rail joints.
 - **Volume:** the slider, or the scroll wheel anywhere in the window, 5% a notch.
+- **Match sound and Cancel hum:** experiments against sounds you want to get rid of, see [below](#match-a-sound).
 - **Fade at login:** none, or 10 seconds to 30 minutes. The round arrow plays the fade again from silence. Play and pause use a short fade.
 - **Spectrum:** 40 bars from 30 Hz to 16 kHz. It follows the fade but not the volume, so the bars stay readable when the volume is low.
 - **Start at login:** on from the first start. Turn it off in the settings. If you move the program, start it once from its new place.
@@ -18,6 +19,28 @@ A small window that plays background noise and shows its spectrum. The noise is 
 On a Linux desktop without tray icons, such as GNOME without an extension, the X minimizes the window instead.
 
 Space plays and pauses. Settings are in `%APPDATA%\undertone` on Windows, in the `data` folder beside the portable version, and in `~/.config/undertone` on Linux.
+
+## Match a sound
+
+"Match sound" covers a sound, such as the bass of someone else's music or voices, with a steady noise in the same frequencies. While the sound is playing, it listens for ten seconds with the default microphone, with its own noise silent, and then plays the match. The match is kept until you listen again or reset the settings.
+
+- It uses how loud each third of an octave is at the loud moments, between 28 Hz and 11 kHz. For a sound that comes and goes, it leaves out what's always there, such as the microphone's hiss.
+- The noise has to be about as loud as the sound where you are. Small speakers may not manage deep bass, and no noise covers a vibration in the floor.
+- The sound isn't saved or sent anywhere, only the 26 levels.
+
+## Cancel a hum
+
+"Cancel hum" plays the opposite of a steady hum, such as a transformer, a fan or an engine, so that the two cancel out. It needs a microphone beside your ear and speakers that can play the hum's pitch as loud as you hear it.
+
+1. It listens for five seconds and picks up to four steady tones between 30 and 500 Hz.
+2. It plays quiet test tones near each one for three seconds, to learn how your speakers sound at the microphone. The noise is silent during both steps.
+3. It plays the opposite wave and keeps correcting it from what the microphone hears. The window shows how much quieter each tone is there.
+
+- The hum only gets quieter around the microphone, within about a tenth of its wavelength: 30 cm at 100 Hz and 7 cm at 500 Hz. Elsewhere in the room it can get louder.
+- Beats, voices and held notes change too fast for it.
+- Turn off noise suppression for the microphone in the sound settings of your system. It removes the hum before undertone can hear it.
+- It uses the default microphone and starts only when you press the button. What it hears isn't saved or sent anywhere.
+- If a tone gets louder, or doesn't get quieter, it starts again, and stops after three tries.
 
 ## Updates
 

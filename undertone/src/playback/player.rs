@@ -4,11 +4,13 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::Receiver;
 
 use super::Shared;
+use crate::cancel::{Drive, Voice};
 use crate::fade::Fade;
 use crate::noise::{Noise, Sound};
 
 const BLEND_SECONDS: f32 = 0.6;
 const ONSET_SECONDS: f32 = 0.05;
+const HUSH_SECONDS: f32 = 0.12;
 const VOLUME_SECONDS: f32 = 0.03;
 
 pub enum Change {
@@ -17,6 +19,9 @@ pub enum Change {
     Pause { fade_seconds: f32 },
     Volume(f32),
     Sound(Sound),
+    Hush,
+    EndHush,
+    Drive(Arc<Drive>),
 }
 
 pub struct Player {
@@ -30,6 +35,9 @@ pub struct Player {
     blend: f32,
     fade: Fade,
     onset: f32,
+    unhushed: f32,
+    hushes: u32,
+    canceling: Option<Voice>,
     volume: f32,
     wanted_volume: f32,
 }
@@ -54,6 +62,9 @@ impl Player {
             blend: 0.0,
             fade: Fade::silent(),
             onset: 0.0,
+            unhushed: 1.0,
+            hushes: 0,
+            canceling: None,
             volume,
             wanted_volume: volume,
         }
@@ -61,6 +72,7 @@ impl Player {
 
     pub fn open_at(&mut self, rate: f32) {
         self.onset = 0.0;
+        self.canceling = None;
         if rate != self.rate {
             self.fade.change_rate(self.rate, rate);
             self.rate = rate;
@@ -83,6 +95,9 @@ impl Player {
                     self.fade.restart(fade_seconds, self.rate);
                 }
                 Change::Pause { fade_seconds } => self.fade.fall(fade_seconds, self.rate),
+                Change::Hush => self.hushes += 1,
+                Change::EndHush => self.hushes -= 1,
+                Change::Drive(drive) => self.canceling = Some(Voice::new(drive, self.rate)),
                 Change::Volume(volume) => self.wanted_volume = volume,
                 Change::Sound(sound) => {
                     self.sound = sound;
@@ -106,17 +121,22 @@ impl Player {
             }
         }
         self.onset = (self.onset + 1.0 / (ONSET_SECONDS * self.rate)).min(1.0);
-        let faded = self.fade.next() * self.onset;
+        let wanted = if self.hushes == 0 { 1.0 } else { 0.0 };
+        self.unhushed += (wanted - self.unhushed) / (HUSH_SECONDS * self.rate);
+        let faded = self.fade.next() * self.onset * self.unhushed;
         self.shared.tap.push((sample[0] + sample[1]) * FRAC_1_SQRT_2 * faded);
         self.volume += (self.wanted_volume - self.volume) / (VOLUME_SECONDS * self.rate);
         let gain = faded * self.volume * self.volume;
-        sample.map(|side| (side * gain).clamp(-1.0, 1.0))
+        let canceling = self.canceling.as_mut().map_or(0.0, Voice::next);
+        sample.map(|side| (side * gain + canceling).clamp(-1.0, 1.0))
     }
 
     pub fn end_block(&self) {
         let left = self.fade.seconds_left_rising(self.rate);
         self.shared.seconds_left.store(left.to_bits(), Ordering::Relaxed);
-        self.shared.is_silent.store(self.fade.is_silent(), Ordering::Relaxed);
+        let is_silent =
+            self.fade.is_silent() && self.canceling.as_ref().is_none_or(Voice::is_silent);
+        self.shared.is_silent.store(is_silent, Ordering::Relaxed);
     }
 }
 

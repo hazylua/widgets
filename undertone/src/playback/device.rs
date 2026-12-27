@@ -13,7 +13,7 @@ pub fn open(
     on_lost: impl FnMut() + Send + 'static,
 ) -> Result<Stream, Problem> {
     let device = cpal::default_host().default_output_device().ok_or(Problem::NoDevice)?;
-    let supported = device.default_output_config().map_err(problem)?;
+    let supported = device.default_output_config()?;
     let config = supported.config();
     shared.rate.store(config.sample_rate, Ordering::Relaxed);
     let rate = config.sample_rate as f32;
@@ -28,9 +28,8 @@ pub fn open(
         SampleFormat::I16 => build::<i16>(&device, config, player, on_lost),
         SampleFormat::U8 => build::<u8>(&device, config, player, on_lost),
         other => return Err(Problem::Refused(other.to_string())),
-    }
-    .map_err(problem)?;
-    stream.play().map_err(problem)?;
+    }?;
+    stream.play()?;
     Ok(stream)
 }
 
@@ -71,10 +70,12 @@ fn write_frame<T: SizedSample + FromSample<f32>>(frame: &mut [T], [left, right]:
     }
 }
 
-fn problem(error: Error) -> Problem {
-    match error.kind() {
-        ErrorKind::DeviceNotAvailable => Problem::NoDevice,
-        _ => Problem::Refused(error.to_string()),
+impl From<Error> for Problem {
+    fn from(error: Error) -> Self {
+        match error.kind() {
+            ErrorKind::DeviceNotAvailable => Problem::NoDevice,
+            _ => Problem::Refused(error.to_string()),
+        }
     }
 }
 

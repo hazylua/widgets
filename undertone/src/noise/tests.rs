@@ -1,4 +1,5 @@
 use super::*;
+use crate::hearing::a_weight;
 
 const RATE: f32 = 48_000.0;
 const SECONDS: usize = 40;
@@ -42,16 +43,9 @@ fn octave_above(spectrum: &[(f64, f64)], low: f64) -> f64 {
     10.0 * band.map(|(_, power)| power).sum::<f64>().log10()
 }
 
-// https://en.wikipedia.org/wiki/A-weighting#A
 fn as_heard(spectrum: &[(f64, f64)]) -> f64 {
-    let weight = |hertz: f64| {
-        let square = hertz * hertz;
-        let [first, second, third, fourth] =
-            [20.6_f64, 107.7, 737.9, 12_194.0].map(|corner| square + corner * corner);
-        1.2589 * 12_194_f64.powi(2) * square * square / (first * (second * third).sqrt() * fourth)
-    };
     let heard = spectrum.iter().filter(|(hertz, _)| *hertz < 20_000.0);
-    10.0 * heard.map(|&(hertz, power)| power * weight(hertz).powi(2)).sum::<f64>().log10()
+    10.0 * heard.map(|&(hertz, power)| power * a_weight(hertz).powi(2)).sum::<f64>().log10()
 }
 
 fn sounds() -> impl Iterator<Item = Sound> {
@@ -126,7 +120,7 @@ fn sounds_alike_at_every_sample_rate() {
 fn every_sound_is_a_preset_of_one_color() {
     for color in Color::ALL {
         for &sound in color.presets() {
-            assert_eq!(Color::of(sound), color);
+            assert_eq!(Color::of(sound), Some(color));
         }
     }
     assert_eq!(sounds().count(), 23);
@@ -142,4 +136,41 @@ fn left_and_right_differ() {
         power += left * left;
     }
     assert!((together / power).abs() < 0.2);
+}
+
+fn matched(decibels: &[(usize, i8)]) -> Profile {
+    let mut bands = [SILENT_BAND; BANDS];
+    for &(band, level) in decibels {
+        bands[band] = level;
+    }
+    Profile(bands)
+}
+
+#[test]
+fn a_matched_noise_has_the_levels_of_its_profile() {
+    let levels = [(2, 0), (3, -3), (4, -12), (12, -20)];
+    let spectrum = spectrum(&left(Sound::Matched(matched(&levels)), RATE), RATE);
+    let level = |band| {
+        let edges = band_edges(band);
+        let inside = spectrum.iter().filter(|(hertz, _)| edges.contains(hertz));
+        10.0 * inside.map(|(_, power)| power).sum::<f64>().log10()
+    };
+    for (band, wanted) in levels {
+        let apart = level(band) - level(2) - f64::from(wanted);
+        assert!(apart.abs() < 3.0, "band {band} is {apart} dB off");
+    }
+    assert!(level(20) - level(2) < -40.0);
+}
+
+#[test]
+fn a_matched_noise_neither_clips_nor_is_louder_than_brown() {
+    let brown = as_heard(&spectrum(&left(Sound::Brown, RATE), RATE));
+    println!("brown {brown}");
+    for levels in [&[(1, 0), (2, 0)][..], &[(15, 0)], &[(3, -10), (20, 0), (25, 0)], &[]] {
+        let samples = left(Sound::Matched(matched(levels)), RATE);
+        let peak = samples.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        assert!(peak < 1.0, "{levels:?} peaks at {peak}");
+        let heard = as_heard(&spectrum(&samples, RATE)) - brown;
+        assert!(heard < 1.0, "{levels:?} is {heard} dB louder");
+    }
 }
