@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["brown-noise"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/hazylua/widgets"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
+self-egui = { git = "https://github.com/hazylua/rewind", rev = "ec5095d" }
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

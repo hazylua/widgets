@@ -1,0 +1,13 @@
+# Brown noise
+
+A small window that plays brown noise and shows its spectrum. The noise is made as it plays, so it never loops.
+
+- **Sounds:** Brown falls 6 dB per octave. Deep cuts more treble, Bright adds some back, Cabin has the hum of a plane, and Waves swells and falls every 10 to 20 seconds.
+- **Fade at login:** none, or 10 seconds to 30 minutes. The round arrow plays the fade again from silence. Play and pause use a short fade.
+- **Spectrum:** 40 bars from 30 Hz to 16 kHz. It follows the fade but not the volume, so the bars stay readable when the volume is low.
+- **Start at login:** on from the first start. Turn it off in the settings. If you move the program, start it once from its new place.
+- **Hiding:** the X hides the window and the noise goes on. Click the icon beside the clock to show it again, or start the program again. To quit, right-click that icon.
+
+On a Linux desktop without tray icons, such as GNOME without an extension, the X minimizes the window instead.
+
+Space plays and pauses. Settings are in `%APPDATA%\brown-noise-widget` on Windows and `~/.config/brown-noise-widget` on Linux.
