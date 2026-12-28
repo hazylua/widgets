@@ -147,12 +147,12 @@ pub fn look_for_taskbar() -> Look {
         .open_subkey(THEME)
         .and_then(|theme| theme.get_value::<u32, _>("SystemUsesLightTheme"))
         .is_ok_and(|value| value != 0);
-    if is_light { Look::Plum } else { Look::Pale }
+    if is_light { Look::WhiteOnBlack } else { Look::BlackOnWhite }
 }
 
 #[cfg(target_os = "linux")]
 pub fn look_for_taskbar() -> Look {
-    Look::Tile
+    Look::WhiteOnBlack
 }
 
 // https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierWatcher/
