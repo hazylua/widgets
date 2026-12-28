@@ -47,7 +47,7 @@ impl Tray {
         let look = look_for_taskbar();
         let icon = TrayIconBuilder::new()
             .with_tooltip(message!("window.title"))
-            .with_icon(moon(look)?)
+            .with_icon(pebble(look)?)
             .with_menu(Box::new(menu.clone()))
             .with_menu_on_left_click(false)
             .build()?;
@@ -72,7 +72,7 @@ impl Tray {
             return;
         }
         self.look = look;
-        let changed = moon(look).and_then(|moon| Ok(self.icon.set_icon(Some(moon))?));
+        let changed = pebble(look).and_then(|icon| Ok(self.icon.set_icon(Some(icon))?));
         if let Err(error) = changed {
             eprintln!("can't change the tray icon: {error}");
         }
@@ -136,7 +136,7 @@ impl Tray {
     }
 }
 
-fn moon(look: Look) -> anyhow::Result<Icon> {
+fn pebble(look: Look) -> anyhow::Result<Icon> {
     Ok(Icon::from_rgba(icon::draw(ICON_SIZE, look), ICON_SIZE, ICON_SIZE)?)
 }
 
