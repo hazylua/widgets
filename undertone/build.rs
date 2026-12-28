@@ -50,7 +50,7 @@ fn bitmap(size: u32) -> Vec<u8> {
     {
         image.extend(value.to_le_bytes());
     }
-    let pixels = icon::draw(size, icon::Look::Tile);
+    let pixels = icon::draw(size, icon::Look::WhiteOnBlack);
     for row in pixels.chunks(size as usize * 4).rev() {
         for pixel in row.chunks(4) {
             image.extend([pixel[2], pixel[1], pixel[0], pixel[3]]);

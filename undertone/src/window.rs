@@ -73,7 +73,7 @@ pub fn run(start: Start) -> anyhow::Result<()> {
         .with_app_id("undertone")
         .with_title(message!("window.title"))
         .with_icon(IconData {
-            rgba: icon::draw(ICON_SIZE, icon::Look::Tile),
+            rgba: icon::draw(ICON_SIZE, icon::Look::WhiteOnBlack),
             width: ICON_SIZE,
             height: ICON_SIZE,
         })
