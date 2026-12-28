@@ -2764,7 +2764,7 @@ dependencies = [
 [[package]]
 name = "self-egui"
 version = "0.1.0"
-source = "git+https://github.com/hazylua/rewind?rev=0a7b5333d8027a37d32fb76447e5b9cbf6025352#0a7b5333d8027a37d32fb76447e5b9cbf6025352"
+source = "git+https://github.com/hazylua/rewind?rev=5f3ce67408315be7ef8a5c60c7662572ef49c6df#5f3ce67408315be7ef8a5c60c7662572ef49c6df"
 dependencies = [
  "egui",
 ]
