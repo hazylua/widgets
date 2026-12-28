@@ -1,9 +1,10 @@
 type Color = [f32; 3];
 type Contour = &'static [(f32, f32)];
 
-const TILE: Color = [28.0, 26.0, 23.0];
-const CREAM: Color = [240.0, 234.0, 227.0];
-const INK: Color = [28.0, 25.0, 21.0];
+const TILE: Color = [52.0, 31.0, 47.0];
+const SKY: Color = [206.0, 216.0, 229.0];
+const PALE: Color = [235.0, 227.0, 230.0];
+const PLUM: Color = [47.0, 27.0, 43.0];
 const CORNER: f32 = 0.18;
 const MOON_ON_TILE: f32 = 0.66;
 const MOON_ALONE: f32 = 0.96;
@@ -13,15 +14,15 @@ const SAMPLES: u32 = 8;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum Look {
     Tile,
-    Cream,
-    Ink,
+    Pale,
+    Plum,
 }
 
 pub fn draw(size: u32, look: Look) -> Vec<u8> {
     let (moon, scale) = match look {
-        Look::Tile => (CREAM, MOON_ON_TILE),
-        Look::Cream => (CREAM, MOON_ALONE),
-        Look::Ink => (INK, MOON_ALONE),
+        Look::Tile => (SKY, MOON_ON_TILE),
+        Look::Pale => (PALE, MOON_ALONE),
+        Look::Plum => (PLUM, MOON_ALONE),
     };
     let side = size as usize;
     let mut tiles = vec![0_u32; side * side];
@@ -91,14 +92,14 @@ mod tests {
             let pixels = draw(size, Look::Tile);
             assert_eq!(pixels.len(), (size * size * 4) as usize);
             assert!(pixels[3] < 128, "the corner at {size}");
-            assert!(has(&pixels, [240, 234, 227]), "the moon at {size}");
+            assert!(has(&pixels, [206, 216, 229]), "the moon at {size}");
         }
     }
 
     #[test]
     fn a_moon_alone_has_nothing_behind_it() {
         for size in SIZES {
-            for (look, color) in [(Look::Cream, [240, 234, 227]), (Look::Ink, [28, 25, 21])] {
+            for (look, color) in [(Look::Pale, [235, 227, 230]), (Look::Plum, [47, 27, 43])] {
                 let pixels = draw(size, look);
                 assert!(has(&pixels, color), "{look:?} at {size}");
                 let clear = pixels.chunks(4).filter(|pixel| pixel[3] == 0).count();
