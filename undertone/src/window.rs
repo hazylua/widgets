@@ -18,7 +18,7 @@ use eframe::egui::{
 };
 use self_egui::theme::{self, Labels};
 use self_egui::tokens;
-use self_egui::widgets::short_wordmark;
+use self_egui::widgets::wordmark;
 
 use crate::cancel::Canceler;
 use crate::instance::{Call, Instance};
@@ -330,7 +330,7 @@ impl Widget {
                 }
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                short_wordmark(ui, "undertone");
+                wordmark(ui, "undertone");
             });
         });
     }
