@@ -12,7 +12,7 @@ publish = false
 [workspace.dependencies]
 anyhow = "1.0.105"
 eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
-self-egui = { git = "https://github.com/hazylua/rewind", rev = "5f3ce67408315be7ef8a5c60c7662572ef49c6df" }
+self-egui = { git = "https://github.com/hazylua/rewind", rev = "817458b6a2836776dd0ad3872375f8c485de0ed5" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.2.3"
 
