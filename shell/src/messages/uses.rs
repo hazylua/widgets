@@ -5,25 +5,33 @@ use std::path::Path;
 
 use super::{Messages, next_placeholder};
 
-/// Lists where the calls of `message!` in a folder and the texts in the file disagree.
-pub fn mismatches(messages: &Messages, code: &Path) -> io::Result<Vec<String>> {
+#[derive(Debug)]
+pub enum Mismatch {
+    MissingFromFile { key: String },
+    DifferentValues { key: String, in_call: BTreeSet<String>, in_file: BTreeSet<String> },
+    UnusedByCode { key: String },
+}
+
+pub fn mismatches(messages: &Messages, code: &Path) -> io::Result<Vec<Mismatch>> {
     let mut uses = Vec::new();
     uses_below(code, &mut uses)?;
     let mut unused: BTreeSet<&String> = messages.0.keys().collect();
     let mut found = Vec::new();
     for Use { key, values } in &uses {
         for form in forms_of(messages, key) {
-            match messages.0.get(&form) {
-                None => found.push(format!("{form} isn't in the file")),
-                Some(text) if placeholders(text) != *values => {
-                    found.push(format!("{form} gets the values {values:?}"));
-                }
-                Some(_) => {}
-            }
             unused.remove(&form);
+            let Some(text) = messages.0.get(&form) else {
+                found.push(Mismatch::MissingFromFile { key: form });
+                continue;
+            };
+            let in_file = placeholders(text);
+            if in_file != *values {
+                let in_call = values.clone();
+                found.push(Mismatch::DifferentValues { key: form, in_call, in_file });
+            }
         }
     }
-    found.extend(unused.into_iter().map(|key| format!("nothing uses {key}")));
+    found.extend(unused.into_iter().map(|key| Mismatch::UnusedByCode { key: key.clone() }));
     Ok(found)
 }
 

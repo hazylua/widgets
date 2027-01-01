@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use toml::{Table, Value};
 
-pub use uses::mismatches;
+pub use uses::{Mismatch, mismatches};
 
 pub struct Messages(HashMap<String, String>);
 
