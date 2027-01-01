@@ -2,8 +2,8 @@ use std::path::Path;
 use std::time::Duration;
 use std::{fs, io};
 
-use crate::settings::config_home;
 use crate::{autostart, instance};
+use widget_shell::folders::config_home;
 
 const NAME: &str = "brown-noise-widget";
 const KEPT: [&str; 2] = ["settings.toml", "window.ron"];

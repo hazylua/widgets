@@ -56,6 +56,29 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace
 
+  python:
+    name: Test poe-tools' Python
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: poe-tools/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the dependencies
+        run: |
+          pipx install uv
+          uv sync --locked
+
+      - name: Test
+        run: uv run --locked pytest
+
+      - name: Check the imports
+        run: uv run --locked lint-imports
+
   package:
     name: Package
     uses: ./.github/workflows/package.yml

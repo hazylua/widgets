@@ -4,6 +4,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use eframe::egui::Context;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use widget_shell::taskbar;
 
 use crate::icon::{self, Look};
 use crate::messages::message;
@@ -56,14 +57,8 @@ impl Tray {
         Ok(Self { icon, look, menu, play_or_pause, update, offered: None, requests, sender })
     }
 
-    #[cfg(windows)]
     pub fn is_visible(&self) -> bool {
-        true
-    }
-
-    #[cfg(target_os = "linux")]
-    pub fn is_visible(&self) -> bool {
-        has_tray_host().unwrap_or_default()
+        taskbar::has_tray()
     }
 
     pub fn match_taskbar(&mut self) {
@@ -140,25 +135,6 @@ fn pebble(look: Look) -> anyhow::Result<Icon> {
     Ok(Icon::from_rgba(icon::draw(ICON_SIZE, look), ICON_SIZE, ICON_SIZE)?)
 }
 
-#[cfg(windows)]
 pub fn look_for_taskbar() -> Look {
-    const THEME: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    let is_light = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
-        .open_subkey(THEME)
-        .and_then(|theme| theme.get_value::<u32, _>("SystemUsesLightTheme"))
-        .is_ok_and(|value| value != 0);
-    if is_light { Look::WhiteOnBlack } else { Look::BlackOnWhite }
-}
-
-#[cfg(target_os = "linux")]
-pub fn look_for_taskbar() -> Look {
-    Look::WhiteOnBlack
-}
-
-// https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierWatcher/
-#[cfg(target_os = "linux")]
-fn has_tray_host() -> zbus::Result<bool> {
-    let session = zbus::blocking::Connection::session()?;
-    let watcher = "org.kde.StatusNotifierWatcher".try_into()?;
-    Ok(zbus::blocking::fdo::DBusProxy::new(&session)?.name_has_owner(watcher)?)
+    if taskbar::is_light() { Look::WhiteOnBlack } else { Look::BlackOnWhite }
 }

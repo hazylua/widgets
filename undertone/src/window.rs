@@ -1,4 +1,3 @@
-mod controls;
 mod hum;
 mod matching;
 mod options;
@@ -12,16 +11,18 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
-    self, Align, Align2, Context, CornerRadius, Event, IconData, Id, Key, Layout, MouseWheelUnit,
-    PointerButton, Rect, Sense, Stroke, Ui, UiBuilder, Vec2, ViewportBuilder, ViewportCommand,
-    WindowLevel, pos2, vec2,
+    self, Align, Align2, Context, Event, IconData, Key, Layout, MouseWheelUnit, Rect, Sense, Ui,
+    UiBuilder, Vec2, ViewportCommand, WindowLevel, vec2,
 };
 use self_egui::theme::{self, Labels};
 use self_egui::tokens;
 use self_egui::widgets::wordmark;
 
+use widget_shell::controls::{self, Glyph};
+use widget_shell::frame::{self, PADDING};
+use widget_shell::instance::{Call, Instance};
+
 use crate::cancel::Canceler;
-use crate::instance::{Call, Instance};
 use crate::matching::Matcher;
 use crate::messages::message;
 use crate::noise::Color;
@@ -32,7 +33,6 @@ use crate::start::Options;
 use crate::tray::{Request, Tray};
 use crate::update::{self, State, Updates};
 use crate::{autostart, icon, tray};
-use controls::Glyph;
 use sidebar::{Page, Sidebar};
 
 pub const SHORT_FADE: f32 = 1.0;
@@ -42,10 +42,7 @@ const WIDTH: f32 = 440.0;
 const HEIGHT: f32 = 336.0;
 const OPTIONS_HEIGHT: f32 = 260.0;
 const FAILURE_HEIGHT: f32 = 36.0;
-const HEAD: f32 = 40.0;
 const SIDEBAR_WIDTH: f32 = 124.0;
-const SIDEBAR_PADDING: f32 = 8.0;
-const PADDING: f32 = 12.0;
 const PLAYING_HEIGHT: f32 = 20.0;
 const SPECTRUM_HEIGHT: f32 = 204.0;
 const VOLUME_PER_NOTCH: f32 = 0.05;
@@ -69,7 +66,7 @@ pub fn run(start: Start) -> anyhow::Result<()> {
     let is_hidden = start.settings.is_hidden && tray.is_some();
     let level =
         if start.settings.keep_on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal };
-    let mut viewport = ViewportBuilder::default()
+    let mut viewport = frame::viewport([WIDTH, HEIGHT])
         .with_app_id("undertone")
         .with_title(message!("window.title"))
         .with_icon(IconData {
@@ -77,10 +74,6 @@ pub fn run(start: Start) -> anyhow::Result<()> {
             width: ICON_SIZE,
             height: ICON_SIZE,
         })
-        .with_inner_size([WIDTH, HEIGHT])
-        .with_decorations(false)
-        .with_transparent(true)
-        .with_resizable(false)
         .with_window_level(level)
         .with_active(start.options.is_by_hand())
         .with_visible(!is_hidden);
@@ -101,8 +94,7 @@ pub fn run(start: Start) -> anyhow::Result<()> {
                 ctx,
                 Labels { close: message!("window.hide"), menu: message!("window.settings") },
             );
-            #[cfg(windows)]
-            fill_the_frame(creation);
+            frame::fill(creation);
             if let Some(tray) = &tray {
                 tray.wake(ctx);
             }
@@ -110,16 +102,6 @@ pub fn run(start: Start) -> anyhow::Result<()> {
         }),
     )
     .map_err(|error| anyhow::anyhow!("{error}"))
-}
-
-// https://github.com/rust-windowing/winit/blob/v0.30.13/src/platform_impl/windows/event_loop.rs#L1186
-#[cfg(windows)]
-fn fill_the_frame(creation: &eframe::CreationContext<'_>) {
-    use winit::platform::windows::WindowExtWindows;
-
-    if let Some(window) = creation.winit_window() {
-        window.set_undecorated_shadow(false);
-    }
 }
 
 struct Widget {
@@ -436,35 +418,17 @@ impl eframe::App for Widget {
         self.scroll_volume(ui);
 
         let whole = ui.max_rect();
-        let ground = ui.interact(whole, Id::unique("ground"), Sense::click_and_drag());
-        if ground.drag_started_by(PointerButton::Primary) {
-            ctx.send_viewport_cmd(ViewportCommand::StartDrag);
-        }
-        let colors = theme::colors(ui);
-        let radius = tokens::ROOMY.size_radius_card;
-        let line = Stroke::new(1.0, colors.border);
-        let (left, top) = (whole.left() + SIDEBAR_WIDTH, whole.top() + HEAD);
-        ui.painter().rect_filled(whole, radius, colors.room);
-        let sheet = Rect::from_min_max(pos2(left, top), whole.max);
-        let corners = CornerRadius { se: radius as u8, ..CornerRadius::ZERO };
-        ui.painter().rect_filled(sheet, corners, colors.surface);
-        ui.painter().hline(whole.x_range(), top, line);
-        ui.painter().vline(left, sheet.y_range(), line);
-        ui.painter().rect_stroke(whole, radius, line, egui::StrokeKind::Inside);
-
-        let head = Rect::from_min_max(whole.min, pos2(whole.right(), top));
-        let head = head.shrink2(vec2(PADDING, 0.0));
-        ui.scope_builder(UiBuilder::new().max_rect(head), |ui| self.head(ui));
-        let side = Rect::from_min_max(pos2(whole.left(), top), pos2(left, whole.bottom()));
+        let places = frame::show(ui, SIDEBAR_WIDTH);
+        ui.scope_builder(UiBuilder::new().max_rect(places.head), |ui| self.head(ui));
         let picked = ui
-            .scope_builder(UiBuilder::new().max_rect(side.shrink(SIDEBAR_PADDING)), |ui| {
+            .scope_builder(UiBuilder::new().max_rect(places.sidebar), |ui| {
                 self.sidebar.show(ui, self.settings.sound, self.settings.matched)
             })
             .inner;
         if let Some(sound) = picked {
             self.apply(&ctx, Settings { sound, ..self.settings.clone() });
         }
-        ui.scope_builder(UiBuilder::new().max_rect(sheet.shrink(PADDING)), |ui| {
+        ui.scope_builder(UiBuilder::new().max_rect(places.sheet), |ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(8.0);
             match self.sidebar.page() {
                 Page::Hum => self.hum(ui),

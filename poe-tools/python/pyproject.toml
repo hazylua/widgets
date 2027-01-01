@@ -1,0 +1,73 @@
+[project]
+name = "poe-tools"
+version = "0.4.0"
+description = "The tools behind the poe-tools window."
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "mss>=10.2",
+    "numpy>=2",
+    "onnxruntime>=1.22",
+    "opencv-python-headless>=4.10",
+    "rapidocr>=3.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "import-linter>=2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.importlinter]
+root_package = "poe_tools"
+
+[[tool.importlinter.contracts]]
+name = "Only the app knows every tool"
+type = "layers"
+layers = [
+    "poe_tools.app",
+    "poe_tools.poe2.grabber | poe_tools.poe2.buffs",
+    "poe_tools.shared",
+]
+
+[[tool.importlinter.contracts]]
+name = "The app uses a tool through its package"
+type = "forbidden"
+source_modules = ["poe_tools.app"]
+forbidden_modules = [
+    "poe_tools.poe2.grabber.session",
+    "poe_tools.poe2.grabber.windows",
+    "poe_tools.poe2.buffs.session",
+    "poe_tools.poe2.buffs.windows",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Dependencies point inward in the grabber"
+type = "layers"
+layers = [
+    "poe_tools.poe2.grabber.tool",
+    "poe_tools.poe2.grabber.session | poe_tools.poe2.grabber.windows",
+    "poe_tools.poe2.grabber.listing | poe_tools.poe2.grabber.sounds",
+    "poe_tools.poe2.grabber.items",
+]
+
+[[tool.importlinter.contracts]]
+name = "Dependencies point inward in the buff manager"
+type = "layers"
+layers = [
+    "poe_tools.poe2.buffs.tool",
+    "poe_tools.poe2.buffs.reading | poe_tools.poe2.buffs.windows",
+    "poe_tools.poe2.buffs.session",
+    "poe_tools.poe2.buffs.names | poe_tools.poe2.buffs.pictures | poe_tools.poe2.buffs.tunes | poe_tools.poe2.buffs.watching",
+    "poe_tools.poe2.buffs.icons",
+]

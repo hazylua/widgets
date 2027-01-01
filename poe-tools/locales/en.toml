@@ -1,0 +1,19 @@
+[window]
+title = "poe-tools"
+hide = "Hide"
+quit = "Quit"
+
+[tools]
+turnOn = "Turn on"
+turnOff = "Turn off"
+
+[python]
+starting = "Starting…"
+ended = 'The tools stopped. Details are in %APPDATA%\poe-tools\python.log'
+notStarted = "The tools didn't start: {cause}"
+notSetUp = "The tools aren't set up yet. Run \"uv sync --no-dev\" in {path}"
+start = "Start the tools"
+
+[tray]
+show = "Show"
+quit = "Quit"

@@ -20,15 +20,14 @@ serde_json = "1.0.157"
 sha2 = "0.11.3"
 toml = { workspace = true }
 ureq = { version = "3.6.1", default-features = false, features = ["platform-verifier", "rustls-no-provider", "win-system-proxy"] }
+widget-shell = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 tray-icon = { version = "0.29.0", default-features = false }
 winreg = "0.56.0"
-winit = { version = "0.30.13", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.29.0", default-features = false, features = ["ksni"] }
-zbus = { version = "5.19.0", default-features = false, features = ["blocking-api"] }
 
 [build-dependencies]
 winresource = "0.1.34"
