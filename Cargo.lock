@@ -2383,6 +2383,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "poe-tools"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "eframe",
+ "self-egui",
+ "serde",
+ "serde_json",
+ "tray-icon",
+ "widget-shell",
+ "winresource",
+]
+
+[[package]]
 name = "polling"
 version = "3.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3278,10 +3293,9 @@ dependencies = [
  "toml",
  "tray-icon",
  "ureq",
- "winit",
+ "widget-shell",
  "winreg",
  "winresource",
- "zbus",
 ]
 
 [[package]]
@@ -3723,6 +3737,18 @@ dependencies = [
  "raw-window-handle",
  "static_assertions",
  "web-sys",
+]
+
+[[package]]
+name = "widget-shell"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "self-egui",
+ "toml",
+ "winit",
+ "winreg",
+ "zbus",
 ]
 
 [[package]]

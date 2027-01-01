@@ -20,4 +20,5 @@ jobs:
         with:
           messages: |
             */locales/*.toml
+            */locales/*.json
             tools/installer/locales/*.isl

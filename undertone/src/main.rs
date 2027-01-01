@@ -7,7 +7,6 @@ mod filters;
 mod former;
 mod hearing;
 mod icon;
-mod instance;
 mod matching;
 mod messages;
 mod microphone;
@@ -27,10 +26,10 @@ use std::{env, fs};
 
 use anyhow::Context as _;
 
-use instance::{Call, Instance};
 use playback::Playback;
 use settings::Settings;
 use start::Options;
+use widget_shell::instance::{self, Call, Instance};
 use window::Start;
 
 const QUIT_PATIENCE: Duration = Duration::from_secs(8);

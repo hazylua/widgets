@@ -2,9 +2,9 @@ use eframe::egui::{Key, Modifiers, Response, Stroke, Ui, UiBuilder, vec2};
 use self_egui::widgets::NavItem;
 use self_egui::{theme, tokens};
 
-use super::controls;
 use crate::messages::message;
 use crate::noise::{Color, Profile, Sound};
+use widget_shell::controls;
 
 const SLIDE: f32 = 16.0;
 const DIVIDER_SPACE: f32 = 4.0;

@@ -84,7 +84,7 @@ mod platform {
     use std::path::PathBuf;
 
     use super::{AT_LOGIN, NAME, Path, io};
-    use crate::settings::config_home;
+    use widget_shell::folders::config_home;
 
     pub fn turn_on(program: &Path) -> io::Result<()> {
         let file = file(NAME)?;

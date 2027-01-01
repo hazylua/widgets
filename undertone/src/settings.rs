@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
 use serde::{Deserialize, Serialize};
+use widget_shell::folders::config_home;
 
 use crate::noise::{Profile, Sound};
 
@@ -72,19 +73,6 @@ fn portable() -> Option<PathBuf> {
 
 fn portable_in(program_folder: &Path) -> Option<PathBuf> {
     program_folder.join(PORTABLE_MARKER).exists().then(|| program_folder.join("data"))
-}
-
-#[cfg(windows)]
-pub fn config_home() -> Option<PathBuf> {
-    env::var_os("APPDATA").map(PathBuf::from)
-}
-
-#[cfg(not(windows))]
-pub fn config_home() -> Option<PathBuf> {
-    env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| env::home_dir().map(|home| home.join(".config")))
 }
 
 #[cfg(test)]
